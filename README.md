@@ -7,6 +7,10 @@ A side-scrolling shooter for the BBC micro:bit, drawn on a grid of chained MAX72
 
 ## Hardware
 
+![Breadboard wiring for the 3-row display](docs/wiring.svg)
+
+Regenerate the diagram with `python3 docs/wiring.py docs/wiring.svg`.
+
 | Part | micro:bit pin |
 |---|---|
 | MAX7219 CS / LOAD | P16 |

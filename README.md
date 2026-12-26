@@ -1,6 +1,37 @@
 
 > Open this page at [https://x-lite.github.io/blaster/](https://x-lite.github.io/blaster/)
 
+# Blaster
+
+A side-scrolling shooter for the BBC micro:bit, drawn on a strip of chained MAX7219 8x8 LED matrices and flown with an analog joystick.
+
+## Hardware
+
+| Part | micro:bit pin |
+|---|---|
+| MAX7219 CS / LOAD | P16 |
+| MAX7219 DIN (MOSI) | P15 |
+| MAX7219 CLK | P13 |
+| (SPI MISO, unused) | P14 |
+| Joystick X | P0 |
+| Joystick Y | P2 |
+
+The matrices sit on one chain, so the display is a strip `MATRIX_COUNT` x 8 pixels wide (`display.ts`, currently 12 matrices, 96 pixels).
+
+## Controls
+
+* Joystick: move
+* A: fire
+* B: restart
+
+## Build locally
+
+Needs Node.js 18 or newer.
+
+```bash
+npx makecode build
+```
+
 ## Use as Extension
 
 This repository can be added as an **extension** in MakeCode.

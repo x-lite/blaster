@@ -1,9 +1,19 @@
-// Display geometry: MATRIX_COUNT 8x8 MAX7219 matrices on one chain, treated as one long strip
+// Display geometry: MATRIX_ROWS rows of MATRICES_PER_ROW 8x8 MAX7219 matrices, all on one chain.
+// Game coordinates: x=0 is the left edge, y=0 is the bottom edge.
 const MATRIX_WIDTH = 8;
-const MATRIX_COUNT = 12;
-const DISPLAY_WIDTH = MATRIX_COUNT * MATRIX_WIDTH;
+const MATRICES_PER_ROW = 4;
+const MATRIX_ROWS = 3;
+const MATRIX_COUNT = MATRICES_PER_ROW * MATRIX_ROWS;
+const DISPLAY_WIDTH = MATRICES_PER_ROW * MATRIX_WIDTH;
+const DISPLAY_HEIGHT = MATRIX_ROWS * MATRIX_WIDTH;
 const MAX_X = DISPLAY_WIDTH - 1;
-let _BOUNDS: number[] = [0, 0, MAX_X, 7];
+const MAX_Y = DISPLAY_HEIGHT - 1;
+let _BOUNDS: number[] = [0, 0, MAX_X, MAX_Y];
+
+// Which group of MATRICES_PER_ROW matrices along the chain drives each display row, bottom row first.
+// Group 0 is the first MATRICES_PER_ROW matrices written (farthest from the micro:bit), group 1 the next, ...
+// The start-up pattern lights the rows bottom to top: if they light in the wrong order, reorder this.
+const ROW_CHAIN_GROUP = [2, 1, 0];
 
 namespace Display {
 
@@ -13,20 +23,19 @@ namespace Display {
     const _SHUTDOWN = 12 // turn on (1) or off (0)
     const _DISPLAYTEST = 15 // force all LEDs light up, no usage here
 
-    let displayRowOne: DisplayRow;
-    let activeDisplayRow: DisplayRow;
+    let chain: MatrixChain;
   
 
     export function init(cs: DigitalPin,  mosi: DigitalPin, miso: DigitalPin, sck: DigitalPin) {
-        displayRowOne = new DisplayRow("1", cs, mosi, miso, sck);
-        activeDisplayRow = displayRowOne;
+        chain = new MatrixChain(cs, mosi, miso, sck);
+        chain.showRowOrder();
     }
 
     export function render(sprites: Grafix.Sprite[]) {
-        activeDisplayRow.render(sprites);
+        chain.render(sprites);
     }
 
-    class DisplayRow {
+    class MatrixChain {
 
         _pinCS = DigitalPin.P16 // LOAD pin, 0=ready to receive command, 1=command take effect
         _matrixNum = MATRIX_COUNT // number of MAX7219 matrix linked in the chain
@@ -36,7 +45,7 @@ namespace Display {
         _miso: DigitalPin;
         _sck: DigitalPin;
 
-        constructor(id: string, cs: DigitalPin, mosi: DigitalPin, miso: DigitalPin, sck: DigitalPin) {
+        constructor(cs: DigitalPin, mosi: DigitalPin, miso: DigitalPin, sck: DigitalPin) {
             this._cs = cs;
             this._pinCS = cs;
             this._mosi = mosi;
@@ -67,22 +76,53 @@ namespace Display {
          * counts down hit-flash frames), then drawn into every matrix it overlaps.
          */
         public render(sprites: Grafix.Sprite[]) {
-            let vrams: number[][] = [];
-            for (let m = 0; m < this._matrixNum; m++) {
-                vrams.push([0, 0, 0, 0, 0, 0, 0, 0]);
-            }
+            let vrams = this._emptyVrams();
 
             sprites.forEach((sprite: Grafix.Sprite, index: number) => {
                 let bitmap = sprite.getBitmap();
                 let x = sprite.getXPosition();
-                let firstMatrix = Math.max(0, Math.idiv(x, MATRIX_WIDTH));
-                let lastMatrix = Math.min(this._matrixNum - 1, Math.idiv(x + sprite.getWidth() - 1, MATRIX_WIDTH));
-                for (let m = firstMatrix; m <= lastMatrix; m++) {
-                    this._vramBuilder.addSprite(bitmap, x, sprite.getYPosition(), m, vrams[m]);
+                let y = sprite.getYPosition();
+                let firstCol = Math.max(0, Math.idiv(x, MATRIX_WIDTH));
+                let lastCol = Math.min(MATRICES_PER_ROW - 1, Math.idiv(x + sprite.getWidth() - 1, MATRIX_WIDTH));
+                let firstRow = Math.max(0, Math.idiv(y, MATRIX_WIDTH));
+                let lastRow = Math.min(MATRIX_ROWS - 1, Math.idiv(y + sprite.getHeight() - 1, MATRIX_WIDTH));
+                for (let row = firstRow; row <= lastRow; row++) {
+                    for (let col = firstCol; col <= lastCol; col++) {
+                        this._vramBuilder.addSprite(bitmap, x, y, col, row, vrams[this._chainIndex(col, row)]);
+                    }
                 }
             });
 
-            // One LOAD cycle per row: push that row's byte to every matrix in the chain
+            this._write(vrams);
+        }
+
+        /* Light each display row in turn, bottom to top, so ROW_CHAIN_GROUP can be checked by eye */
+        public showRowOrder() {
+            for (let row = 0; row < MATRIX_ROWS; row++) {
+                let vrams = this._emptyVrams();
+                for (let col = 0; col < MATRICES_PER_ROW; col++) {
+                    vrams[this._chainIndex(col, row)] = [255, 255, 255, 255, 255, 255, 255, 255];
+                }
+                this._write(vrams);
+                basic.pause(400);
+            }
+            this._write(this._emptyVrams());
+        }
+
+        _chainIndex(col: number, row: number): number {
+            return ROW_CHAIN_GROUP[row] * MATRICES_PER_ROW + col;
+        }
+
+        _emptyVrams(): number[][] {
+            let vrams: number[][] = [];
+            for (let m = 0; m < this._matrixNum; m++) {
+                vrams.push([0, 0, 0, 0, 0, 0, 0, 0]);
+            }
+            return vrams;
+        }
+
+        /* One LOAD cycle per matrix row: push that row's byte to every matrix in the chain (index 0 first) */
+        _write(vrams: number[][]) {
             for (let row = 0; row < MATRIX_WIDTH; row++) {
                 pins.digitalWritePin(this._pinCS, 0)
                 for (let m = 0; m < this._matrixNum; m++) {
@@ -107,27 +147,28 @@ namespace Display {
             pins.digitalWritePin(this._pinCS, 1) // LOAD=HIGH, commands take effect
         }
 
-    }//End of DisplayRow
+    }//End of MatrixChain
 
     /*
      * Converts sprite bitmaps into the 8 row bytes ("vram") of one 8x8 matrix.
-     * matrixId is the matrix's index along the display; it sets the x range it covers.
+     * col and row give the matrix's place in the display grid, which sets the x and y range it covers.
      */
     class VramBuilder {
 
-        public addSprite(bitmap: number[][], xPos: number, yPos: number, matrixId: number, vram: number[]) {
-            //Bitmap rows are stored top-down; vram row 0 is the bottom of the display
+        public addSprite(bitmap: number[][], xPos: number, yPos: number, col: number, row: number, vram: number[]) {
+            let minY = row * MATRIX_WIDTH;
+            //Bitmap rows are stored top-down; vram row 0 is the bottom of the matrix
             for (let bitmapRow = 0; bitmapRow < bitmap.length; bitmapRow++) {
-                let y = yPos + bitmapRow;
+                let y = yPos + bitmapRow - minY;
                 if (y < 0 || y > 7) continue;
                 //OR into whatever is already in this row
-                vram[y] = vram[y] | this._toBitMask(bitmap[bitmap.length - (bitmapRow + 1)], xPos, matrixId);
+                vram[y] = vram[y] | this._toBitMask(bitmap[bitmap.length - (bitmapRow + 1)], xPos, col);
             }
         }
 
-        private _toBitMask(bitmapRow: number[], xPos: number, matrixId: number): number {
+        private _toBitMask(bitmapRow: number[], xPos: number, col: number): number {
             let bitMask = 0;
-            let minX = matrixId * MATRIX_WIDTH;     //First x on this matrix
+            let minX = col * MATRIX_WIDTH;          //First x on this matrix
             let maxX = minX + MATRIX_WIDTH - 1;     //Last x on this matrix
 
             for (let i = 0; i < bitmapRow.length; i++) {

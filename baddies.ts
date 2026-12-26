@@ -56,7 +56,7 @@ class BombBomb extends TieFighter {
             return this._vBar;
         }
         
-        return new TieFighter(this.newSpriteID(), this._pX + 1, getRandomIntInclusive(2,4),-1, 1, tie, true, 3, [4,0,MAX_X,7], tieHitBitmap, this._target, this._tracker);
+        return new TieFighter(this.newSpriteID(), this._pX + 1, getRandomIntInclusive(2, MAX_Y - 4),-1, 1, tie, true, 3, [4,0,MAX_X,MAX_Y], tieHitBitmap, this._target, this._tracker);
 
     }
     

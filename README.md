@@ -3,7 +3,7 @@
 
 # Blaster
 
-A side-scrolling shooter for the BBC micro:bit, drawn on a strip of chained MAX7219 8x8 LED matrices and flown with an analog joystick.
+A side-scrolling shooter for the BBC micro:bit, drawn on a grid of chained MAX7219 8x8 LED matrices and flown with an analog joystick.
 
 ## Hardware
 
@@ -16,7 +16,9 @@ A side-scrolling shooter for the BBC micro:bit, drawn on a strip of chained MAX7
 | Joystick X | P0 |
 | Joystick Y | P2 |
 
-The matrices sit on one chain, so the display is a strip `MATRIX_COUNT` x 8 pixels wide (`display.ts`, currently 12 matrices, 96 pixels).
+All 12 matrices sit on one chain, arranged as 3 rows of 4: a 32 x 24 pixel display (`MATRICES_PER_ROW`, `MATRIX_ROWS` in `display.ts`).
+
+At start-up each display row lights up in turn, bottom to top. If they light in the wrong order, reorder `ROW_CHAIN_GROUP` in `display.ts`.
 
 ## Controls
 

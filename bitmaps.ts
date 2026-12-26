@@ -22,7 +22,8 @@
         [1,1,1,0]
     ]
     
-    let vBar = [[1],[1],[1],[1],[1],[1],[1],[1]]
+    let vBar: number[][] = [];
+    for (let i = 0; i < DISPLAY_HEIGHT; i++) vBar.push([1]);
     
     let bullet = [[1]]
 

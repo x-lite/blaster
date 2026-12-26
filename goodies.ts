@@ -27,7 +27,7 @@ class XWing extends Grafix.Sprite {
     }
 
     public doFire() {
-        let ammo = new LazerRound(this.newSpriteID(), this._pX + this._width, this._pY + 1, 1, 0, bullet, this._isBaddy, 1, [0,0,7,31], bullet, 10, this._tracker);
+        let ammo = new LazerRound(this.newSpriteID(), this._pX + this._width, this._pY + 1, 1, 0, bullet, this._isBaddy, 1, this._bounds, bullet, 10, this._tracker);
         this._tracker.newSprite(ammo);
     }
 }

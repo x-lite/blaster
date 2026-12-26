@@ -16,10 +16,10 @@ class GameManager {
     _pause: number = 50;
     
     constructor() {
-        input.onButtonPressed(Button.A, function () {
+        input.onButtonPressed(Button.A, () => {
             this._buttonAPressed = true;
         })
-        input.onButtonPressed(Button.B, function () {
+        input.onButtonPressed(Button.B, () => {
             this._buttonBPressed = true;
         })
        this.reset();
@@ -77,7 +77,7 @@ class GameManager {
 
         let collisions: CollisionInfo[] = [];
             
-        this._goodies.forEach(function(goody: Grafix.Sprite, index: number) {
+        this._goodies.forEach((goody: Grafix.Sprite, index: number) => {
             this.checkForCollisionWithBaddiesAndAddIfFound(goody, collisions);
         });
 
@@ -85,7 +85,7 @@ class GameManager {
     }
 
     private checkForCollisionWithBaddiesAndAddIfFound(obj: Grafix.Sprite, collisions: CollisionInfo[]) {
-        this._baddies.forEach(function (baddy: Grafix.Sprite, index: number) {
+        this._baddies.forEach((baddy: Grafix.Sprite, index: number) => {
             if(baddy.canCollide()) {
                 if(this.spritesOverlap(baddy, obj)) {
                     collisions.push(new CollisionInfo(obj, baddy));

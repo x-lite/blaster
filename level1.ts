@@ -7,9 +7,11 @@ class Level1 implements Level {
     _baddy:Grafix.Sprite;
 
     VADER_STRENGTH: number = 5;
-    R2D2_STRENGTH: number = 1000;
+    R2D2_STRENGTH: number = 10;
     GOODY: boolean = false;
     BADDY: boolean = true;
+
+    TIE_FIGHTERS_BEFORE_BOSS: number = 5;   //One LED on the micro:bit's top row per kill
 
     _baddiesKilled: number = 0;
     _levelStage: number = 1;
@@ -23,9 +25,10 @@ class Level1 implements Level {
         this._goodyManager = goodyManager;
         this._goody = new XWing("R2D2", 0,3,0,0, rocket, this.GOODY, this.R2D2_STRENGTH, _BOUNDS, rocketHit, this._goodyManager);
         this._goodyManager.newSprite(this._goody);
-        this._baddy = new TieFighter("Vader", getRandomIntInclusive(60, 80 ),getRandomIntInclusive(2,4),-1,getRandomIntInclusive(-1, 1), tie, this.BADDY, this.VADER_STRENGTH, [8,0,92,7], tieHitBitmap, this._goody, this._baddyManager);
+        this._baddy = new TieFighter("Vader", getRandomIntInclusive(MAX_X - 15, MAX_X - 6),getRandomIntInclusive(2,4),-1,getRandomIntInclusive(-1, 1), tie, this.BADDY, this.VADER_STRENGTH, [8,0,MAX_X,7], tieHitBitmap, this._goody, this._baddyManager);
         this._baddyManager.newSprite(this._baddy);
         this._baddiesKilled = 0;
+        this._levelStage = 1;
         for(let i=0; i<5;i++) {
             led.unplot(i,0)
             led.plot(i,4)
@@ -35,10 +38,10 @@ class Level1 implements Level {
     tick(tickInfo: TickInfo) {
         this.applyCollisions(tickInfo._collisions)
 
-        this._goodyManager.getAll().forEach(function (sprite: Grafix.Sprite, index: number) {
+        this._goodyManager.getAll().forEach((sprite: Grafix.Sprite, index: number) => {
             sprite.tick(tickInfo);
         })
-        this._baddyManager.getAll().forEach(function (sprite: Grafix.Sprite, index: number) {
+        this._baddyManager.getAll().forEach((sprite: Grafix.Sprite, index: number) => {
             sprite.tick(tickInfo);
         })        
 
@@ -56,11 +59,11 @@ class Level1 implements Level {
       if(!this._baddy._isAlive) {
             this._baddiesKilled++;
             led.plot(this._baddiesKilled-1, 0);
-            if(this._baddiesKilled < 1) {
-                this._baddy = new TieFighter("Vader", 26, getRandomIntInclusive(2,4),-1,getRandomIntInclusive(-1, 1), tie, this.BADDY, this.VADER_STRENGTH, [4,0,31,7], tieHitBitmap, this._goody, this._baddyManager);
+            if(this._baddiesKilled < this.TIE_FIGHTERS_BEFORE_BOSS) {
+                this._baddy = new TieFighter("Vader", MAX_X - 5, getRandomIntInclusive(2,4),-1,getRandomIntInclusive(-1, 1), tie, this.BADDY, this.VADER_STRENGTH, [4,0,MAX_X,7], tieHitBitmap, this._goody, this._baddyManager);
                 this._baddyManager.newSprite(this._baddy);               
             }  else {
-                this._baddy = new BombBomb("The Bomb Bomb", 25, 0, 0, 0, theBombBomb, this.BADDY, 20, [8,0,63,7], theBombBombHit, this._goody, this._baddyManager);
+                this._baddy = new BombBomb("The Bomb Bomb", MAX_X - 6, 0, 0, 0, theBombBomb, this.BADDY, 20, [8,0,MAX_X,7], theBombBombHit, this._goody, this._baddyManager);
                 this._baddyManager.newSprite(this._baddy);  
                 this._goody._maxActiveShots = 5;
                 this._levelStage = 2; 
@@ -81,7 +84,7 @@ class Level1 implements Level {
 
 
     applyCollisions(collisions: CollisionInfo[]) {
-        collisions.forEach(function (collision: CollisionInfo, index: number) {
+        collisions.forEach((collision: CollisionInfo, index: number) => {
             collision._spriteA.boom(collision._spriteB.getPower())
             collision._spriteB.boom(collision._spriteA.getPower())
         })

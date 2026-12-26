@@ -155,7 +155,7 @@ namespace Grafix {
         }
         
         newSpriteID() :string {
-            return this._id + "::" + this._childSpriteCount;
+            return this._id + "::" + (this._childSpriteCount++);
         }
     }
 }

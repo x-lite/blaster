@@ -17,6 +17,6 @@ Display.init(MATRIX_LOAD_PIN, MATRIX_INPUT_PIN, MATRIX_UNUSED_PIN, MATRIX_CLOCK_
 
 let manager = new GameManager();
 
-basic.forever(function() {
+basic.forever(() => {
     manager.nextIteration();
 });

@@ -1,10 +1,12 @@
-let _BOUNDS: number[] = [0, 0, 91, 7];
+// Display geometry: MATRIX_COUNT 8x8 MAX7219 matrices on one chain, treated as one long strip
+const MATRIX_WIDTH = 8;
+const MATRIX_COUNT = 12;
+const DISPLAY_WIDTH = MATRIX_COUNT * MATRIX_WIDTH;
+const MAX_X = DISPLAY_WIDTH - 1;
+let _BOUNDS: number[] = [0, 0, MAX_X, 7];
 
 namespace Display {
 
-    const _NOOP = 0 // no-op (do nothing, doesn't change current status)
-    const _BLIP = 9
-    const _DIGIT = [1, 2, 3, 4, 5, 6, 7, 8] // digit (LED column)
     const _DECODEMODE = 9 // decode mode (1=on, 0-off; for 7-segment display on MAX7219, no usage here)
     const _INTENSITY = 10 // intensity (LED brightness level, 0-15)
     const _SCANLIMIT = 11 // scan limit (number of scanned digits)
@@ -27,9 +29,7 @@ namespace Display {
     class DisplayRow {
 
         _pinCS = DigitalPin.P16 // LOAD pin, 0=ready to receive command, 1=command take effect
-        _matrixNum = 12 // number of MAX7219 matrix linked in the chain
-        _rotation = 2 // rotate matrixs display for 4-in-1 modules
-        _reversed = true // reverse matrixs display order for 4-in-1 modules
+        _matrixNum = MATRIX_COUNT // number of MAX7219 matrix linked in the chain
         _vramBuilder: VramBuilder = new VramBuilder()
         _cs: DigitalPin;
         _mosi: DigitalPin;
@@ -62,97 +62,35 @@ namespace Display {
             this._sendCommandToAll(_SHUTDOWN, 1) // turn on
         }
 
+        /*
+         * Render every sprite. Each sprite's bitmap is fetched once per frame (getBitmap()
+         * counts down hit-flash frames), then drawn into every matrix it overlaps.
+         */
         public render(sprites: Grafix.Sprite[]) {
-        
-            let bucket1: Grafix.Sprite[] = [];
-            let bucket2: Grafix.Sprite[] = [];
-            let bucket3: Grafix.Sprite[] = [];
-            let bucket4: Grafix.Sprite[] = [];
-            let bucket5: Grafix.Sprite[] = [];
-            let bucket6: Grafix.Sprite[] = [];
-            let bucket7: Grafix.Sprite[] = [];
-            let bucket8: Grafix.Sprite[] = [];
-            let bucket9: Grafix.Sprite[] = [];
-            let bucket10: Grafix.Sprite[] = [];
-            let bucket11: Grafix.Sprite[] = [];
-            let bucket12: Grafix.Sprite[] = [];
+            let vrams: number[][] = [];
+            for (let m = 0; m < this._matrixNum; m++) {
+                vrams.push([0, 0, 0, 0, 0, 0, 0, 0]);
+            }
 
-            let buckets: Grafix.Sprite[][] = [bucket1, bucket2, bucket3, bucket4, 
-                                                bucket5, bucket6, bucket7, bucket8,
-                                                bucket9, bucket10, bucket11, bucket12];
-
-            //first bucket the sprites by node!
-            //if a sprite is spanning multiple nodes then we need to add it to multiple buckets
-
-            sprites.forEach(function (sprite: Grafix.Sprite, index: number) {
-                if (sprite.getXPosition() < 8) {
-                    bucket1.push(sprite);
-                    if (sprite.getXPosition() + sprite.getWidth() >= 8) {
-                        bucket2.push(sprite);
-                    }
-                } else if (sprite.getXPosition() < 16) {
-                    bucket2.push(sprite);
-                    if (sprite.getXPosition() + sprite.getWidth() >= 16) {
-                        bucket3.push(sprite);
-                    }
-                } else if (sprite.getXPosition() < 24) {
-                    bucket3.push(sprite);
-                    if (sprite.getXPosition() + sprite.getWidth() >= 24) {
-                        bucket4.push(sprite);
-                    }
-                } else if (sprite.getXPosition() < 32) {
-                    bucket4.push(sprite);
-                    if (sprite.getXPosition() + sprite.getWidth() >= 32) {
-                        bucket5.push(sprite);
-                    }
-                } else if (sprite.getXPosition() < 40) {
-                    bucket5.push(sprite);
-                    if (sprite.getXPosition() + sprite.getWidth() >= 40) {
-                        bucket6.push(sprite);
-                    }
-                } else if (sprite.getXPosition() < 48) {
-                    bucket6.push(sprite);
-                    if (sprite.getXPosition() + sprite.getWidth() >= 48) {
-                        bucket7.push(sprite);
-                    }
-                } else if (sprite.getXPosition() < 56) {
-                    bucket7.push(sprite);
-                    if (sprite.getXPosition() + sprite.getWidth() >= 56) {
-                        bucket8.push(sprite);
-                    }
-                } else if (sprite.getXPosition() < 64) {
-                    bucket8.push(sprite);
-                    if (sprite.getXPosition() + sprite.getWidth() >= 64) {
-                        bucket9.push(sprite);
-                    }
-                } else if (sprite.getXPosition() < 72) {
-                    bucket9.push(sprite);
-                    if (sprite.getXPosition() + sprite.getWidth() >= 72) {
-                        bucket10.push(sprite);
-                    }
-                } else if (sprite.getXPosition() < 80) {
-                    bucket10.push(sprite);
-                    if (sprite.getXPosition() + sprite.getWidth() >= 80) {
-                        bucket11.push(sprite);
-                    }
-                } else if (sprite.getXPosition() < 88) {
-                    bucket11.push(sprite);
-                    if (sprite.getXPosition() + sprite.getWidth() >= 88) {
-                        bucket12.push(sprite);
-                    }
-                }else {
-                    bucket12.push(sprite);
+            sprites.forEach((sprite: Grafix.Sprite, index: number) => {
+                let bitmap = sprite.getBitmap();
+                let x = sprite.getXPosition();
+                let firstMatrix = Math.max(0, Math.idiv(x, MATRIX_WIDTH));
+                let lastMatrix = Math.min(this._matrixNum - 1, Math.idiv(x + sprite.getWidth() - 1, MATRIX_WIDTH));
+                for (let m = firstMatrix; m <= lastMatrix; m++) {
+                    this._vramBuilder.addSprite(bitmap, x, sprite.getYPosition(), m, vrams[m]);
                 }
-            })
-
-            buckets.forEach(function (sprites: Grafix.Sprite[], matrixId: number) {
-
-                let vram: number[] = this._vramBuilder.buildNewVram(sprites, matrixId)
-                //Write vram to screen
-                vram.forEach(function (bitMask: number, index: number) {
-                    this._renderOnSingleMatrix(8 - index, bitMask, matrixId);
-                });
             });
+
+            // One LOAD cycle per row: push that row's byte to every matrix in the chain
+            for (let row = 0; row < MATRIX_WIDTH; row++) {
+                pins.digitalWritePin(this._pinCS, 0)
+                for (let m = 0; m < this._matrixNum; m++) {
+                    pins.spiWrite(MATRIX_WIDTH - row) // row register (8..1)
+                    pins.spiWrite(vrams[m][row])
+                }
+                pins.digitalWritePin(this._pinCS, 1)
+            }
         }
 
         /**
@@ -169,80 +107,36 @@ namespace Display {
             pins.digitalWritePin(this._pinCS, 1) // LOAD=HIGH, commands take effect
         }
 
-        /**
-        * (internal function) write command and data to a specific MAX7219 (index 0=farthest on the chain)
-        */
-        _renderOnSingleMatrix(addressCode: number, data: number, nodeNumber: number) {
-            if (nodeNumber <= this._matrixNum - 1) {
-                pins.digitalWritePin(this._pinCS, 0) // LOAD=LOW, start to receive commands
-                for (let i = 0; i < this._matrixNum; i++) {
-                    // when a MAX7219 received a new command/data set
-                    // the previous one would be pushed to the next matrix along the chain via DOUT
-                    if (i == nodeNumber) { // send change to target
-                        pins.spiWrite(addressCode) // command (8 bits)
-                        pins.spiWrite(data) //data (8 bits)
-                    } else { // do nothing to non-targets
-                        pins.spiWrite(_NOOP)
-                        pins.spiWrite(0)
-                    }
-                }
-                pins.digitalWritePin(this._pinCS, 1) // LOAD=HIGH, commands take effect
-            }
-        }
     }//End of DisplayRow
 
     /*
-     * Class that converts sprites into vram for an allocated matrix
-     * The id of the builder indicates which matrix to build for and implies its position index
-     * the 2D 'display space'
+     * Converts sprite bitmaps into the 8 row bytes ("vram") of one 8x8 matrix.
+     * matrixId is the matrix's index along the display; it sets the x range it covers.
      */
     class VramBuilder {
 
-        public buildNewVram(sprites: Grafix.Sprite[], matrixId: number): number[] {
-            let vram = [0, 0, 0, 0, 0, 0, 0, 0];
-
-            sprites.forEach(function (sprite: Grafix.Sprite, index: number) {
-                this._addSpriteToVram(sprite, vram, matrixId);
-            });
-
-            return vram;
-
-        }
-
-        private _addSpriteToVram(sprite: Grafix.Sprite, vram: number[], matrixId: number) {
-            let bitmap = sprite.getBitmap();
-            let xPos = sprite.getXPosition();
-            let yPos = sprite.getYPosition();
-
-            //Loop over the rows of the bitmap and add value of row to vRam
+        public addSprite(bitmap: number[][], xPos: number, yPos: number, matrixId: number, vram: number[]) {
+            //Bitmap rows are stored top-down; vram row 0 is the bottom of the display
             for (let bitmapRow = 0; bitmapRow < bitmap.length; bitmapRow++) {
-                if (bitmapRow + yPos > 7) continue;
-
-                let bitMapBitMask = this._toBitMask(bitmap[bitmap.length - (bitmapRow + 1)], xPos, matrixId);
-                //add to whatever value is already in vram for this row - by using a bitwise OR
-                vram[yPos + bitmapRow] = vram[yPos + bitmapRow] | bitMapBitMask;
+                let y = yPos + bitmapRow;
+                if (y < 0 || y > 7) continue;
+                //OR into whatever is already in this row
+                vram[y] = vram[y] | this._toBitMask(bitmap[bitmap.length - (bitmapRow + 1)], xPos, matrixId);
             }
         }
-
 
         private _toBitMask(bitmapRow: number[], xPos: number, matrixId: number): number {
+            let bitMask = 0;
+            let minX = matrixId * MATRIX_WIDTH;     //First x on this matrix
+            let maxX = minX + MATRIX_WIDTH - 1;     //Last x on this matrix
 
-            let bitMask: number = 0;
-            let nodeWidth: number = 8;
-            let minX = matrixId * nodeWidth; //This is the minimum xposition we'll consider for this node. Smaller x values will have been rendered on a different node!
-
-            //Check each value in the BITMAP row to create a bit mask
             for (let i = 0; i < bitmapRow.length; i++) {
-                //Does the bit have a value and is it on this node
-                if (bitmapRow[i] && ((xPos + i) >= minX)) {
-                    let exponent = 7 - (xPos + i - (nodeWidth * matrixId));
-                    bitMask += 2 ** exponent;
+                let x = xPos + i;
+                if (bitmapRow[i] && x >= minX && x <= maxX) {
+                    bitMask |= 1 << (7 - (x - minX));
                 }
             }
-
             return bitMask;
         }
     }
-
-
 }

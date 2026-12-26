@@ -20,7 +20,7 @@ class TieFighter extends Grafix.Sprite {
         this._tracker.newSprite(ammo);
 
         let filteredList: Grafix.Sprite[] = [];
-        this._firedAmmo.forEach(function (sprite: Grafix.Sprite, index: number) {
+        this._firedAmmo.forEach((sprite: Grafix.Sprite, index: number) => {
             if(sprite._isAlive) {
                 filteredList.push(sprite);
             }
@@ -34,7 +34,7 @@ class TieFighter extends Grafix.Sprite {
 
     getActiveAmmoCount(): number {
         let numberOfActiveAmmo = 0;
-        this._firedAmmo.forEach(function (bullet: Grafix.Sprite, index: number) {
+        this._firedAmmo.forEach((bullet: Grafix.Sprite, index: number) => {
             if (bullet._isAlive) {
                 numberOfActiveAmmo++;
             }
@@ -56,7 +56,7 @@ class BombBomb extends TieFighter {
             return this._vBar;
         }
         
-        return new TieFighter(this.newSpriteID(), 26, getRandomIntInclusive(2,4),-1, 1, tie, true, 3, [4,0,63,7], tieHitBitmap, this._target, this._tracker);
+        return new TieFighter(this.newSpriteID(), this._pX + 1, getRandomIntInclusive(2,4),-1, 1, tie, true, 3, [4,0,MAX_X,7], tieHitBitmap, this._target, this._tracker);
 
     }
     
@@ -64,8 +64,8 @@ class BombBomb extends TieFighter {
         let canFire = true;
        
         //Delay firing by checking that anything fired so far has travelled a few pixels
-        this._firedAmmo.forEach(function (bullet: Grafix.Sprite, index: number) {
-            if (bullet._isAlive && bullet._pX > 19) {
+        this._firedAmmo.forEach((bullet: Grafix.Sprite, index: number) => {
+            if (bullet._isAlive && bullet._pX > this._pX - 6) {
                 canFire = false;        
             }
         })

@@ -16,7 +16,7 @@ class SpriteManager implements SpriteTracker {
 
     public spriteDied(sprite: Grafix.Sprite): void {
         let filteredList: Grafix.Sprite[] = [];
-        this._sprites.forEach(function (sprite: Grafix.Sprite, index: number) {
+        this._sprites.forEach((sprite: Grafix.Sprite, index: number) => {
             if(sprite._isAlive) {
                 filteredList.push(sprite);
             }

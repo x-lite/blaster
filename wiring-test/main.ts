@@ -1,0 +1,162 @@
+// Wiring test for the 3x4 MAX7219 display. Starts at power-on, runs forever, needs no input.
+//
+// 1. Rows light bottom to top, one at a time.            -> checks ROW_CHAIN_GROUP
+// 2. Each matrix gets an "L" in its bottom-left corner,
+//    one by one, left to right, bottom row first.        -> checks matrix order and orientation
+//    (every L should read upright: bar up the left, bar along the bottom)
+// 3. A 1-pixel frame round the whole 32x24 screen.       -> checks the outer edges
+// 4. A 6x6 ball bounces forever, touching every edge.    -> checks bounds and sprites spanning matrices
+//
+// Geometry, pin choice, chain order and bit order match ../display.ts. If you change
+// ROW_CHAIN_GROUP there, change it here too.
+
+const MATRIX_WIDTH = 8;
+const MATRICES_PER_ROW = 4;
+const MATRIX_ROWS = 3;
+const MATRIX_COUNT = MATRICES_PER_ROW * MATRIX_ROWS;
+const DISPLAY_WIDTH = MATRICES_PER_ROW * MATRIX_WIDTH;
+const DISPLAY_HEIGHT = MATRIX_ROWS * MATRIX_WIDTH;
+const ROW_CHAIN_GROUP = [2, 1, 0];
+
+const PIN_CS = DigitalPin.P16;
+const PIN_MOSI = DigitalPin.P15;
+const PIN_MISO = DigitalPin.P14;
+const PIN_SCK = DigitalPin.P13;
+
+const BALL = [
+    [0, 1, 1, 1, 1, 0],
+    [1, 1, 1, 1, 1, 1],
+    [1, 1, 1, 1, 1, 1],
+    [1, 1, 1, 1, 1, 1],
+    [1, 1, 1, 1, 1, 1],
+    [0, 1, 1, 1, 1, 0]
+];
+const BALL_SIZE = 6;
+
+let vrams: number[][] = [];
+
+function chainIndex(col: number, row: number): number {
+    return ROW_CHAIN_GROUP[row] * MATRICES_PER_ROW + col;
+}
+
+function clear() {
+    vrams = [];
+    for (let m = 0; m < MATRIX_COUNT; m++) vrams.push([0, 0, 0, 0, 0, 0, 0, 0]);
+}
+
+/* x=0 is the left edge, y=0 the bottom edge, as in the game */
+function plot(x: number, y: number) {
+    if (x < 0 || x >= DISPLAY_WIDTH || y < 0 || y >= DISPLAY_HEIGHT) return;
+    let m = chainIndex(Math.idiv(x, MATRIX_WIDTH), Math.idiv(y, MATRIX_WIDTH));
+    let v = vrams[m];
+    v[y % MATRIX_WIDTH] = v[y % MATRIX_WIDTH] | (1 << (7 - x % MATRIX_WIDTH));
+}
+
+function sendToAll(register: number, data: number) {
+    pins.digitalWritePin(PIN_CS, 0);
+    for (let m = 0; m < MATRIX_COUNT; m++) {
+        pins.spiWrite(register);
+        pins.spiWrite(data);
+    }
+    pins.digitalWritePin(PIN_CS, 1);
+}
+
+/* One LOAD cycle per matrix row; chain index 0 is sent first and ends up farthest from the micro:bit */
+function show() {
+    for (let row = 0; row < MATRIX_WIDTH; row++) {
+        pins.digitalWritePin(PIN_CS, 0);
+        for (let m = 0; m < MATRIX_COUNT; m++) {
+            pins.spiWrite(MATRIX_WIDTH - row);
+            pins.spiWrite(vrams[m][row]);
+        }
+        pins.digitalWritePin(PIN_CS, 1);
+    }
+}
+
+function initDisplay() {
+    pins.digitalWritePin(PIN_CS, 1);
+    pins.spiPins(PIN_MOSI, PIN_MISO, PIN_SCK);
+    pins.spiFormat(8, 3);
+    pins.spiFrequency(1000000);
+    sendToAll(12, 0);  // shutdown
+    sendToAll(15, 0);  // display test off
+    sendToAll(9, 0);   // no decode
+    sendToAll(11, 7);  // scan all 8 rows
+    sendToAll(10, 5);  // intensity
+    sendToAll(12, 1);  // on
+    clear();
+    show();
+}
+
+function rowSweep() {
+    for (let row = 0; row < MATRIX_ROWS; row++) {
+        clear();
+        for (let y = row * MATRIX_WIDTH; y < (row + 1) * MATRIX_WIDTH; y++) {
+            for (let x = 0; x < DISPLAY_WIDTH; x++) plot(x, y);
+        }
+        show();
+        basic.pause(600);
+    }
+}
+
+function matrixMarkers() {
+    clear();
+    for (let row = 0; row < MATRIX_ROWS; row++) {
+        for (let col = 0; col < MATRICES_PER_ROW; col++) {
+            let x0 = col * MATRIX_WIDTH;
+            let y0 = row * MATRIX_WIDTH;
+            for (let i = 0; i < 5; i++) plot(x0, y0 + i);  // up the left side
+            for (let i = 1; i < 3; i++) plot(x0 + i, y0);  // short foot along the bottom
+            show();
+            basic.pause(300);
+        }
+    }
+    basic.pause(1000);
+}
+
+function frame() {
+    clear();
+    for (let x = 0; x < DISPLAY_WIDTH; x++) {
+        plot(x, 0);
+        plot(x, DISPLAY_HEIGHT - 1);
+    }
+    for (let y = 0; y < DISPLAY_HEIGHT; y++) {
+        plot(0, y);
+        plot(DISPLAY_WIDTH - 1, y);
+    }
+    show();
+    basic.pause(1500);
+}
+
+function drawBall(bx: number, by: number) {
+    // BALL rows are top-down, so the last row sits at y = by
+    for (let r = 0; r < BALL_SIZE; r++) {
+        for (let c = 0; c < BALL_SIZE; c++) {
+            if (BALL[r][c]) plot(bx + c, by + BALL_SIZE - 1 - r);
+        }
+    }
+}
+
+initDisplay();
+rowSweep();
+matrixMarkers();
+frame();
+
+// 27 x-positions and 19 y-positions: with steps of 1 the path drifts across the whole screen
+let bx = 0;
+let by = 0;
+let dx = 1;
+let dy = 1;
+const MAX_BX = DISPLAY_WIDTH - BALL_SIZE;
+const MAX_BY = DISPLAY_HEIGHT - BALL_SIZE;
+
+basic.forever(() => {
+    clear();
+    drawBall(bx, by);
+    show();
+    bx += dx;
+    by += dy;
+    if (bx <= 0 || bx >= MAX_BX) dx = -dx;
+    if (by <= 0 || by >= MAX_BY) dy = -dy;
+    basic.pause(40);
+});

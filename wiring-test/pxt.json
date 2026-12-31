@@ -1,0 +1,19 @@
+{
+    "name": "blaster-wiring-test",
+    "description": "Bouncing-ball test for the 3x4 MAX7219 display",
+    "dependencies": {
+        "core": "*"
+    },
+    "files": [
+        "main.ts",
+        "README.md"
+    ],
+    "targetVersions": {
+        "target": "9.0.13",
+        "targetId": "microbit"
+    },
+    "supportedTargets": [
+        "microbit"
+    ],
+    "preferredEditor": "tsprj"
+}

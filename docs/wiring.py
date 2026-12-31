@@ -1,6 +1,6 @@
 import sys
 out = sys.argv[1]
-W, H = 1200, 1090
+W, H = 1200, 1130
 C = dict(v5='#d0342c', gnd='#222', v3='#e08a00', din='#1e9e4a', cs='#0a9396', clk='#2463c9', jx='#8a3ffc', jy='#d6457f')
 e = []
 def a(s): e.append(s)
@@ -15,11 +15,13 @@ a('<rect width="100%" height="100%" fill="#fff"/>')
 text(30, 34, 'Blaster: 3-row display wiring (breadboard)', 22, weight='bold')
 text(1170, 34, 'Dot = connection. Crossing wires without a dot are not connected.', 12, 'end', fill='#666')
 
-# ---- Matrix rows: (name, y, chain indices left->right, game y range) ----
-rows = [('TOP row', 60, range(0, 4), 'y 16–23', 'chain group 0 · last on chain'),
-        ('MIDDLE row', 230, range(4, 8), 'y 8–15', 'chain group 1'),
-        ('BOTTOM row', 400, range(8, 12), 'y 0–7', 'chain group 2 · first after micro:bit')]
-for name, y, idx, yr, grp in rows:
+# ---- Matrix rows: (name, y, chain indices left->right, game y range, group, turned 180°) ----
+# The middle module is turned 180° (ROW_ROTATED in display.ts), so its DIN is on the left
+# beside the bottom row's DOUT, and its DOUT is on the right beside the top row's DIN.
+rows = [('TOP row', 60, range(0, 4), 'y 16–23', 'chain group 0 · last on chain', False),
+        ('MIDDLE row', 230, range(7, 3, -1), 'y 8–15', 'chain group 1 · turned 180°', True),
+        ('BOTTOM row', 400, range(8, 12), 'y 0–7', 'chain group 2 · first after micro:bit', False)]
+for name, y, idx, yr, grp, rot in rows:
     a('<rect x="270" y="%d" width="660" height="120" rx="6" fill="#1d3b2a"/>' % y)
     for i, n in enumerate(idx):
         mx = 300 + i * 150
@@ -29,18 +31,21 @@ for name, y, idx, yr, grp in rows:
                 a('<circle cx="%.1f" cy="%.1f" r="4.2" fill="#5a1410"/>' % (mx + 19 + c * 16, y + 12 + r * 13.7))
         text(mx + 75, y + 116, 'chain #%d' % n, 11, 'middle', fill='#9fd3b0')
     # headers
-    for hx, labels, side in ((270, ['VCC', 'GND', 'DOUT', 'CS', 'CLK'], 'out'), (900, ['VCC', 'GND', 'DIN', 'CS', 'CLK'], 'in')):
+    # turning the module 180° swaps the headers left/right and reverses their pin order
+    out_pins, in_pins = ['VCC', 'GND', 'DOUT', 'CS', 'CLK'], ['VCC', 'GND', 'DIN', 'CS', 'CLK']
+    headers = ((270, in_pins[::-1]), (900, out_pins[::-1])) if rot else ((270, out_pins), (900, in_pins))
+    for hx, labels in headers:
         a('<rect x="%d" y="%d" width="30" height="112" fill="#2b5a3e"/>' % (hx, y + 4))
         for k, lab in enumerate(labels):
             py = y + 20 + k * 20
-            px = hx if side == 'out' else hx + 30
+            px = hx if hx == 270 else hx + 30
             a('<rect x="%d" y="%d" width="8" height="8" fill="#d4af37"/>' % (px - 4, py - 4))
             text(hx + 15, py + 4, lab, 9, 'middle', fill='#fff')
     text(20, y + 40, name, 15, weight='bold')
     text(20, y + 60, 'game ' + yr, 12, fill='#555')
     text(20, y + 77, grp.split(' · ')[0], 12, fill='#555')
     if ' · ' in grp: text(20, y + 94, grp.split(' · ')[1], 12, fill='#555')
-text(600, 548, 'Three 4-in-1 MAX7219 modules, viewed from the LED side. DIN on the right, DOUT on the left.', 13, 'middle', fill='#444')
+text(600, 548, 'Three 4-in-1 MAX7219 modules, viewed from the LED side. Top and bottom: DIN on the right. Middle: turned 180°, DIN on the left.', 13, 'middle', fill='#444')
 
 # ---- Breadboard ----
 a('<rect x="30" y="590" width="1140" height="282" rx="10" fill="#f4f0e6" stroke="#d8d0bc"/>')
@@ -98,21 +103,25 @@ wire([(340, 760), (405, 760), (405, 660), (470, 660), (470, 690)], C['jx'])
 # ---- Display power: buses up the right side, one tap per row ----
 wire([(1080, 826), (1080, 100)], C['gnd']); dot(1080, 826, C['gnd']); dot(1080, 634, C['gnd'])
 wire([(1120, 848), (1120, 80)], C['v5']); dot(1120, 848, C['v5'])
-for _, y, *_r in rows:
-    wire([(1120, y + 20), (930, y + 20)], C['v5']); dot(1120, y + 20, C['v5'])
-    wire([(1080, y + 40), (930, y + 40)], C['gnd']); dot(1080, y + 40, C['gnd'])
+for _, y, _i, _y, _g, rot in rows:
+    vcc, gnd = (y + 100, y + 80) if rot else (y + 20, y + 40)
+    wire([(1120, vcc), (930, vcc)], C['v5']); dot(1120, vcc, C['v5'])
+    wire([(1080, gnd), (930, gnd)], C['gnd']); dot(1080, gnd, C['gnd'])
 
 # ---- micro:bit signals to bottom row DIN/CS/CLK ----
 wire([(570, 690), (570, 560), (970, 560), (970, 500), (930, 500)], C['clk'])
 wire([(690, 690), (690, 572), (990, 572), (990, 480), (930, 480)], C['cs'])
 wire([(650, 690), (650, 584), (1010, 584), (1010, 460), (930, 460)], C['din'])
 
-# ---- Chain: lower row DOUT/CS/CLK (left) to the row above's DIN/CS/CLK (right) ----
-for lower, upper in ((400, 230), (230, 60)):
-    gap = upper + 120
-    wire([(270, lower + 100), (210, lower + 100), (210, gap + 15), (950, gap + 15), (950, upper + 100), (930, upper + 100)], C['clk'])
-    wire([(270, lower + 80), (225, lower + 80), (225, gap + 25), (965, gap + 25), (965, upper + 80), (930, upper + 80)], C['cs'])
-    wire([(270, lower + 60), (240, lower + 60), (240, gap + 35), (980, gap + 35), (980, upper + 60), (930, upper + 60)], C['din'])
+# ---- Chain: short links at the row ends ----
+# bottom DOUT/CS/CLK (left) -> middle DIN/CS/CLK (left, pins reversed because it is turned)
+wire([(270, 500), (210, 500), (210, 250), (270, 250)], C['clk'])
+wire([(270, 480), (225, 480), (225, 270), (270, 270)], C['cs'])
+wire([(270, 460), (240, 460), (240, 290), (270, 290)], C['din'])
+# middle DOUT/CS/CLK (right) -> top DIN/CS/CLK (right)
+wire([(930, 250), (950, 250), (950, 160), (930, 160)], C['clk'])
+wire([(930, 270), (965, 270), (965, 140), (930, 140)], C['cs'])
+wire([(930, 290), (980, 290), (980, 120), (930, 120)], C['din'])
 
 # ---- Legend ----
 lx, ly = 30, 900
@@ -133,9 +142,11 @@ notes = ['Power the display from its own 5V supply, not the micro:bit. A fully l
          'MAX7219 on 5V wants ≥ 3.5 V logic; the micro:bit gives 3.3 V. It usually works. If the display',
          'glitches, put a 74HCT125 level shifter on DIN, CS and CLK.',
          'Chain order is taken from the code (ROW_CHAIN_GROUP = [2, 1, 0]). If rows light in the wrong order',
-         'at start-up, change ROW_CHAIN_GROUP in display.ts rather than rewiring.']
+         'at start-up, change ROW_CHAIN_GROUP in display.ts rather than rewiring.',
+         'The middle module is mounted upside down so every link is a short jumper; ROW_ROTATED',
+         '= [false, true, false] in display.ts turns its picture back the right way up.']
 for i, n in enumerate(notes):
-    bullet = i in (0, 2, 3, 4, 6)
+    bullet = i in (0, 2, 3, 4, 6, 8)
     text(nx + (0 if bullet else 12), ly + 22 + i * 19, ('• ' if bullet else '') + n, 12, fill='#333')
 a('</svg>')
 open(out, 'w').write('\n'.join(e))

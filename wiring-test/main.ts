@@ -7,8 +7,8 @@
 // 3. A 1-pixel frame round the whole 32x24 screen.       -> checks the outer edges
 // 4. A 6x6 ball bounces forever, touching every edge.    -> checks bounds and sprites spanning matrices
 //
-// Geometry, pin choice, chain order and bit order match ../display.ts. If you change
-// ROW_CHAIN_GROUP there, change it here too.
+// Geometry, pin choice, chain order, rotation and bit order match ../display.ts. If you change
+// ROW_CHAIN_GROUP or ROW_ROTATED there, change them here too.
 
 const MATRIX_WIDTH = 8;
 const MATRICES_PER_ROW = 4;
@@ -17,6 +17,7 @@ const MATRIX_COUNT = MATRICES_PER_ROW * MATRIX_ROWS;
 const DISPLAY_WIDTH = MATRICES_PER_ROW * MATRIX_WIDTH;
 const DISPLAY_HEIGHT = MATRIX_ROWS * MATRIX_WIDTH;
 const ROW_CHAIN_GROUP = [2, 1, 0];
+const ROW_ROTATED = [false, true, false];  // middle row is mounted turned 180 degrees
 
 const PIN_CS = DigitalPin.P16;
 const PIN_MOSI = DigitalPin.P15;
@@ -35,8 +36,18 @@ const BALL_SIZE = 6;
 
 let vrams: number[][] = [];
 
+let rotated: boolean[] = [];
+
+/* A rotated row runs right to left along the chain */
 function chainIndex(col: number, row: number): number {
-    return ROW_CHAIN_GROUP[row] * MATRICES_PER_ROW + col;
+    let c = ROW_ROTATED[row] ? MATRICES_PER_ROW - 1 - col : col;
+    return ROW_CHAIN_GROUP[row] * MATRICES_PER_ROW + c;
+}
+
+function reverseBits(b: number): number {
+    let r = 0;
+    for (let i = 0; i < 8; i++) r = (r << 1) | ((b >> i) & 1);
+    return r;
 }
 
 function clear() {
@@ -61,19 +72,26 @@ function sendToAll(register: number, data: number) {
     pins.digitalWritePin(PIN_CS, 1);
 }
 
-/* One LOAD cycle per matrix row; chain index 0 is sent first and ends up farthest from the micro:bit */
+/*
+ * One LOAD cycle per matrix row; chain index 0 is sent first and ends up farthest from the micro:bit.
+ * A matrix turned 180 degrees gets its rows in reverse order and each byte's bits reversed.
+ */
 function show() {
     for (let row = 0; row < MATRIX_WIDTH; row++) {
         pins.digitalWritePin(PIN_CS, 0);
         for (let m = 0; m < MATRIX_COUNT; m++) {
             pins.spiWrite(MATRIX_WIDTH - row);
-            pins.spiWrite(vrams[m][row]);
+            pins.spiWrite(rotated[m] ? reverseBits(vrams[m][MATRIX_WIDTH - 1 - row]) : vrams[m][row]);
         }
         pins.digitalWritePin(PIN_CS, 1);
     }
 }
 
 function initDisplay() {
+    for (let m = 0; m < MATRIX_COUNT; m++) rotated.push(false);
+    for (let row = 0; row < MATRIX_ROWS; row++) {
+        for (let col = 0; col < MATRICES_PER_ROW; col++) rotated[chainIndex(col, row)] = ROW_ROTATED[row];
+    }
     pins.digitalWritePin(PIN_CS, 1);
     pins.spiPins(PIN_MOSI, PIN_MISO, PIN_SCK);
     pins.spiFormat(8, 3);

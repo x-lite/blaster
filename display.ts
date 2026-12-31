@@ -15,6 +15,11 @@ let _BOUNDS: number[] = [0, 0, MAX_X, MAX_Y];
 // The start-up pattern lights the rows bottom to top: if they light in the wrong order, reorder this.
 const ROW_CHAIN_GROUP = [2, 1, 0];
 
+// Which display rows are mounted turned 180 degrees, bottom row first. Turning the middle row
+// puts each DOUT next to the following DIN, so the links between rows are short jumpers.
+// Only the driver below knows about this: game coordinates are the same for every row.
+const ROW_ROTATED = [false, true, false];
+
 namespace Display {
 
     const _DECODEMODE = 9 // decode mode (1=on, 0-off; for 7-segment display on MAX7219, no usage here)
@@ -109,8 +114,9 @@ namespace Display {
             this._write(this._emptyVrams());
         }
 
+        /* A rotated row runs right to left along the chain */
         _chainIndex(col: number, row: number): number {
-            return ROW_CHAIN_GROUP[row] * MATRICES_PER_ROW + col;
+            return ROW_CHAIN_GROUP[row] * MATRICES_PER_ROW + (ROW_ROTATED[row] ? MATRICES_PER_ROW - 1 - col : col);
         }
 
         _emptyVrams(): number[][] {
@@ -152,21 +158,24 @@ namespace Display {
     /*
      * Converts sprite bitmaps into the 8 row bytes ("vram") of one 8x8 matrix.
      * col and row give the matrix's place in the display grid, which sets the x and y range it covers.
+     * A matrix in a rotated row is drawn upside down and mirrored, so it reads the right way up.
      */
     class VramBuilder {
 
         public addSprite(bitmap: number[][], xPos: number, yPos: number, col: number, row: number, vram: number[]) {
             let minY = row * MATRIX_WIDTH;
+            let rotated = ROW_ROTATED[row];
             //Bitmap rows are stored top-down; vram row 0 is the bottom of the matrix
             for (let bitmapRow = 0; bitmapRow < bitmap.length; bitmapRow++) {
                 let y = yPos + bitmapRow - minY;
                 if (y < 0 || y > 7) continue;
+                if (rotated) y = 7 - y;
                 //OR into whatever is already in this row
-                vram[y] = vram[y] | this._toBitMask(bitmap[bitmap.length - (bitmapRow + 1)], xPos, col);
+                vram[y] = vram[y] | this._toBitMask(bitmap[bitmap.length - (bitmapRow + 1)], xPos, col, rotated);
             }
         }
 
-        private _toBitMask(bitmapRow: number[], xPos: number, col: number): number {
+        private _toBitMask(bitmapRow: number[], xPos: number, col: number, rotated: boolean): number {
             let bitMask = 0;
             let minX = col * MATRIX_WIDTH;          //First x on this matrix
             let maxX = minX + MATRIX_WIDTH - 1;     //Last x on this matrix
@@ -174,7 +183,7 @@ namespace Display {
             for (let i = 0; i < bitmapRow.length; i++) {
                 let x = xPos + i;
                 if (bitmapRow[i] && x >= minX && x <= maxX) {
-                    bitMask |= 1 << (7 - (x - minX));
+                    bitMask |= 1 << (rotated ? x - minX : 7 - (x - minX));
                 }
             }
             return bitMask;

@@ -22,6 +22,8 @@ Regenerate the diagram with `python3 docs/wiring.py docs/wiring.svg`.
 
 All 12 matrices sit on one chain, arranged as 3 rows of 4: a 32 x 24 pixel display (`MATRICES_PER_ROW`, `MATRIX_ROWS` in `display.ts`).
 
+The middle module is mounted turned 180° so each DOUT sits next to the following DIN and the links between rows are short jumpers. `ROW_ROTATED` in `display.ts` corrects its picture; set an entry to `false` if you mount that row the normal way up.
+
 At start-up each display row lights up in turn, bottom to top. If they light in the wrong order, reorder `ROW_CHAIN_GROUP` in `display.ts`.
 
 ## Controls

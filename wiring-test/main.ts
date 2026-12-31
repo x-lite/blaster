@@ -1,5 +1,14 @@
 // Wiring test for the 3x4 MAX7219 display. Starts at power-on, runs forever, needs no input.
 //
+// VERSION: v3 (2026-12-31) - self-test, phase numbers, repeating cycle, middle row turned 180 degrees.
+// At power-on the micro:bit's own LEDs scroll "v3", then show the phase number 0-4.
+// If you don't see "v3" scroll, this is not the build running on the micro:bit.
+// The micro:bit's own LEDs show the phase number, so you can see the program is running.
+// The phases repeat, about 30 s a cycle, so you can fix a wire and watch the next cycle.
+//
+// 0. Self-test: the bottom-right matrix (nearest the micro:bit) goes fully lit for 3 s
+//    using the MAX7219's built-in test mode, which needs no set-up.
+//                                                         -> checks power, ground and its DIN/CS/CLK
 // 1. Rows light bottom to top, one at a time.            -> checks ROW_CHAIN_GROUP
 // 2. Each matrix gets an "L" in its bottom-left corner,
 //    one by one, left to right, bottom row first.        -> checks matrix order and orientation
@@ -17,6 +26,7 @@ const MATRIX_COUNT = MATRICES_PER_ROW * MATRIX_ROWS;
 const DISPLAY_WIDTH = MATRICES_PER_ROW * MATRIX_WIDTH;
 const DISPLAY_HEIGHT = MATRIX_ROWS * MATRIX_WIDTH;
 const ROW_CHAIN_GROUP = [2, 1, 0];
+const VERSION = "v3";  // bump with the VERSION line at the top
 const ROW_ROTATED = [false, true, false];  // middle row is mounted turned 180 degrees
 
 const PIN_CS = DigitalPin.P16;
@@ -87,6 +97,24 @@ function show() {
     }
 }
 
+/*
+ * Display-test mode on the matrix nearest the micro:bit only: every other matrix gets a no-op
+ * (register 0). Test mode lights all 64 LEDs at full brightness whatever else has been sent,
+ * so this one is a check of power, ground and the wires into that matrix.
+ */
+function selfTest() {
+    pins.digitalWritePin(PIN_CS, 0);
+    for (let m = 0; m < MATRIX_COUNT - 1; m++) {
+        pins.spiWrite(0);
+        pins.spiWrite(0);
+    }
+    pins.spiWrite(15);
+    pins.spiWrite(1);
+    pins.digitalWritePin(PIN_CS, 1);
+    basic.pause(3000);
+    sendToAll(15, 0);
+}
+
 function initDisplay() {
     for (let m = 0; m < MATRIX_COUNT; m++) rotated.push(false);
     for (let row = 0; row < MATRIX_ROWS; row++) {
@@ -96,6 +124,9 @@ function initDisplay() {
     pins.spiPins(PIN_MOSI, PIN_MISO, PIN_SCK);
     pins.spiFormat(8, 3);
     pins.spiFrequency(1000000);
+}
+
+function setUpMatrices() {
     sendToAll(12, 0);  // shutdown
     sendToAll(15, 0);  // display test off
     sendToAll(9, 0);   // no decode
@@ -155,26 +186,40 @@ function drawBall(bx: number, by: number) {
     }
 }
 
-initDisplay();
-rowSweep();
-matrixMarkers();
-frame();
-
-// 27 x-positions and 19 y-positions: with steps of 1 the path drifts across the whole screen
-let bx = 0;
-let by = 0;
-let dx = 1;
-let dy = 1;
 const MAX_BX = DISPLAY_WIDTH - BALL_SIZE;
 const MAX_BY = DISPLAY_HEIGHT - BALL_SIZE;
 
+/* About 20 s of ball. 27 x-positions and 19 y-positions: with steps of 1 the path drifts across the screen */
+function bounce() {
+    let bx = 0;
+    let by = 0;
+    let dx = 1;
+    let dy = 1;
+    for (let step = 0; step < 468; step++) {
+        clear();
+        drawBall(bx, by);
+        show();
+        bx += dx;
+        by += dy;
+        if (bx <= 0 || bx >= MAX_BX) dx = -dx;
+        if (by <= 0 || by >= MAX_BY) dy = -dy;
+        basic.pause(40);
+    }
+}
+
+basic.showString(VERSION);
+initDisplay();
+
 basic.forever(() => {
-    clear();
-    drawBall(bx, by);
-    show();
-    bx += dx;
-    by += dy;
-    if (bx <= 0 || bx >= MAX_BX) dx = -dx;
-    if (by <= 0 || by >= MAX_BY) dy = -dy;
-    basic.pause(40);
+    basic.showNumber(0);
+    selfTest();
+    setUpMatrices();  // again each cycle, so a matrix connected mid-run gets set up too
+    basic.showNumber(1);
+    rowSweep();
+    basic.showNumber(2);
+    matrixMarkers();
+    basic.showNumber(3);
+    frame();
+    basic.showNumber(4);
+    bounce();
 });

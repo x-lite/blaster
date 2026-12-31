@@ -2,9 +2,7 @@
     "name": "blaster",
     "description": "",
     "dependencies": {
-        "core": "*",
-        "microphone": "*",
-        "radio": "*"
+        "core": "*"
     },
     "files": [
         "main.ts",

@@ -20,11 +20,11 @@ Regenerate the diagram with `python3 docs/wiring.py docs/wiring.svg`.
 | Joystick X | P0 |
 | Joystick Y | P2 |
 
-All the matrices sit on one chain. As shipped that is 3 rows of 4: a 32 x 24 pixel display. The size is set in the configuration block at the top of `display.ts`: `MATRICES_PER_ROW`, and `MATRIX_ROWS` for any number of rows. The game scales to the height.
+All the matrices sit on one chain. As shipped that is 3 rows of 4: a 32 x 24 pixel display. The size and layout are set in the configuration block at the top of `display.ts`: `MATRICES_PER_ROW`, `MATRIX_ROWS` for any number of rows, and `DISPLAY_LAYOUT`. The game scales to the height. The matrices are driven by the [max7219-display](https://github.com/x-lite/max7219-display) MakeCode extension, which also holds the wiring test.
 
-The chain starts at the bottom row and climbs a row at a time. With `SERPENTINE = true`, every second row (counting from the bottom, which is the normal way up) is mounted turned 180°, so each DOUT sits next to the following DIN and the links between rows are short jumpers; the driver turns those rows' picture back. Set `SERPENTINE = false` if every row is mounted the normal way up.
+The chain starts at the bottom row and climbs a row at a time. With `DISPLAY_LAYOUT = SerpentineFromBottom`, every second row (counting from the bottom, which is the normal way up) is mounted turned 180°, so each DOUT sits next to the following DIN and the links between rows are short jumpers; the extension turns those rows' picture back. Use `ProgressiveFromBottom` if every row is mounted the normal way up.
 
-At start-up each display row lights up in turn, bottom to top. If they light in another order, the chain isn't wired bottom row first.
+At start-up each display row lights up in turn, top to bottom. If they light in another order, the chain isn't wired the way `DISPLAY_LAYOUT` says.
 
 ## Controls
 

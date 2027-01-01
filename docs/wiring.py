@@ -21,7 +21,7 @@ text(1170, 34, 'Dot = connection. Crossing wires without a dot are not connected
 a('<g transform="translate(0,%d)">' % T)
 
 # ---- Matrix rows: (name, y, chain indices left->right, game y range, notes, turned 180°) ----
-# Matches display.ts with SERPENTINE = true: the chain climbs from the bottom row, and every
+# Matches display.ts with DISPLAY_LAYOUT = SerpentineFromBottom: the chain climbs from the bottom row, and every
 # second row is turned 180°, so each DOUT sits beside the next row's DIN.
 # Row r (0 = bottom) is drawn at y = 400 - r * ROW_PITCH, so the bottom row stays beside the breadboard.
 rows = []
@@ -168,9 +168,9 @@ notes = ['Power the display from its own 5V supply, not the micro:bit. A fully l
          'MAX7219 on 5V wants ≥ 3.5 V logic; the micro:bit gives 3.3 V. It usually works. If the display',
          'glitches, put a 74HCT125 level shifter on DIN, CS and CLK.',
          'The chain starts at the bottom row and climbs a row at a time. Set MATRIX_ROWS = %d in display.ts.' % NROWS,
-         'Rows light bottom to top at start-up; another order means the chain is wired differently.',
-         'Every second row is mounted upside down so every link is a short jumper; SERPENTINE = true',
-         'in display.ts turns those rows back the right way up.']
+         'Rows light top to bottom at start-up; another order means the chain is wired differently.',
+         'Every second row is mounted upside down so every link is a short jumper; DISPLAY_LAYOUT ='
+         'SerpentineFromBottom in display.ts turns those rows back the right way up.']
 for i, n in enumerate(notes):
     bullet = i in (0, 2, 3, 4, 6, 8)
     text(nx + (0 if bullet else 12), ly + 22 + i * 19, ('• ' if bullet else '') + n, 12, fill='#333')

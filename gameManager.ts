@@ -15,6 +15,8 @@ class GameManager {
 
     _pause: number = 50;
     _endShown: boolean;
+    _started: boolean;     // false while the GET READY! screen waits for fire (A)
+    _introStep: number;
     
     constructor() {
         input.onButtonPressed(Button.A, () => {
@@ -35,6 +37,8 @@ class GameManager {
         this._goodies = [];
         this._lastTick = input.runningTime();
         this._endShown = false;
+        this._started = false;
+        this._introStep = 0;
         this._buttonAPressed = false;
         this._buttonBPressed = false;
     }
@@ -47,6 +51,18 @@ class GameManager {
         if(this._buttonBPressed) {
             this.reset();
             return;
+        }
+
+        // Opening screen until fire (A) is pressed; that press starts the game without firing a shot
+        if(!this._started) {
+            if(!this._buttonAPressed) {
+                Display.showIntro(this._introStep++);
+                basic.pause(this._pause);
+                return;
+            }
+            this._buttonAPressed = false;
+            this._started = true;
+            this._lastTick = input.runningTime();
         }
 
         // Level won: a happy face on the micro:bit. Lost: GAME OVER on the matrices. Then wait for B

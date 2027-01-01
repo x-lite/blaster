@@ -26,8 +26,7 @@ namespace Display {
     }
 
     /*
-     * Draw every sprite and send the frame. Each sprite's bitmap is fetched once per frame
-     * (getBitmap() counts down hit-flash frames). A sprite's y is its bottom row.
+     * Draw every sprite and send the frame. A sprite's y is its bottom row.
      */
     export function render(sprites: Grafix.Sprite[]) {
         MatrixDisplay.clear();
@@ -35,6 +34,41 @@ namespace Display {
             let bitmap = sprite.getBitmap();
             MatrixDisplay.drawBitmap(bitmap, sprite.getXPosition(), DISPLAY_HEIGHT - sprite.getYPosition() - bitmap.length);
         });
+        MatrixDisplay.show();
+    }
+
+    // 5x7 letters G A M E O V R, 7 bytes each (top row first, bit 4 = leftmost pixel).
+    // A hex buffer, not strings: string handling would not fit in the live editor's size limit.
+    const GLYPH_W = 5;
+    const GLYPH_H = 7;
+    const GLYPHS = hex`0e11101711110e0e11111f111111111b15151111111f10101e10101f0e11111111110e11111111110a041e11111e141211`;
+
+    // Draw the 4 letters at word[first..first+3] (indexes into GLYPHS), top-left at (x, y), y = 0 at the top
+    const WORDS = hex`0001020304050306`;   // GAME, OVER
+    function drawWord(first: number, x: number, y: number) {
+        for (let i = 0; i < 4; i++) {
+            for (let r = 0; r < GLYPH_H; r++) {
+                let bits = GLYPHS[WORDS[first + i] * GLYPH_H + r];
+                for (let c = 0; c < GLYPH_W; c++) {
+                    if (bits & (0x10 >> c)) MatrixDisplay.plot(x + i * (GLYPH_W + 1) + c, y + r);
+                }
+            }
+        }
+    }
+
+    /*
+     * Clear the display and write GAME OVER, one word per line, centred. Needs 2 rows of
+     * matrices (17 pixels high): on 1 row only GAME shows.
+     */
+    export function showGameOver() {
+        MatrixDisplay.clear();
+        let wordWidth = 4 * (GLYPH_W + 1) - 1;
+        let gap = 3;
+        let x = Math.idiv(DISPLAY_WIDTH - wordWidth, 2);
+        let top = Math.idiv(DISPLAY_HEIGHT - (2 * GLYPH_H + gap), 2);
+        if (top < 0) top = 0;
+        drawWord(0, x, top);                    // GAME
+        drawWord(4, x, top + GLYPH_H + gap);    // OVER
         MatrixDisplay.show();
     }
 }

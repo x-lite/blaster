@@ -1,55 +1,25 @@
-    let rocket = [
-        [1, 0, 0], 
-        [0, 1, 1],
-        [1, 0, 0]
-    ]
-    let rocketHit = [
-        [1, 1, 1], 
-        [1, 0, 1],
-        [1, 1, 1]
-    ]
+// Sprite bitmaps: one byte per row, top row first; bit (width - 1 - c) lights column c.
+// Kept as hex rather than nested array literals, which compile to one instruction sequence per pixel
+// and would not fit in the live editor's size limit.
+function rowsToBitmap(width: number, rows: Buffer): number[][] {
+    let bitmap: number[][] = [];
+    for (let r = 0; r < rows.length; r++) {
+        let line: number[] = [];
+        for (let c = 0; c < width; c++) line.push((rows[r] >> (width - 1 - c)) & 1);
+        bitmap.push(line);
+    }
+    return bitmap;
+}
 
-    let tie = [ 
-        [1,1,1],
-        [0,1,0],
-        [1,1,1]
-    ]
+let rocket = rowsToBitmap(3, hex`040304`);   // the player's ship
+let rocketHit = rowsToBitmap(3, hex`070507`);   // the ship, hit
+let tie = rowsToBitmap(3, hex`070207`);   // TIE fighter
+let tieHitBitmap = rowsToBitmap(4, hex`090e0b0e`);   // TIE fighter, hit
 
-    let tieHitBitmap = [ 
-        [1,0,0,1],
-        [1,1,1,0],
-        [1,0,1,1],
-        [1,1,1,0]
-    ]
-    
-    let vBar: number[][] = [];
-    for (let i = 0; i < DISPLAY_HEIGHT; i++) vBar.push([1]);
-    
-    let bullet = [[1]]
+let vBar: number[][] = [];
+for (let i = 0; i < DISPLAY_HEIGHT; i++) vBar.push([1]);
 
-    let square = [
-        [1,1],
-        [1,1]
-    ]
+let bullet = [[1]]
 
-    let theBombBomb = [
-            [0, 1, 1, 1, 1, 1, 0],
-            [1, 0, 0, 0, 0, 0, 1],
-            [1, 0, 1, 0, 1, 0, 1],
-            [1, 0, 0, 0, 0, 0, 1],
-            [1, 0, 0, 0, 0, 0, 1],
-            [1, 0, 1, 1, 1, 0, 1],
-            [1, 0, 0, 0, 0, 0, 1],
-            [0, 1, 1, 1, 1, 1, 0]
-     ]
-
-    let theBombBombHit = [
-            [0, 1, 1, 1, 1, 1, 0],
-            [1, 0, 0, 0, 0, 0, 1],
-            [1, 0, 1, 0, 1, 0, 1],
-            [1, 0, 0, 0, 0, 0, 1],
-            [1, 0, 0, 0, 0, 0, 1],
-            [1, 0, 0, 1, 0, 0, 1],
-            [1, 0, 1, 0, 1, 0, 1],
-            [0, 1, 1, 1, 1, 1, 0]
-     ]
+let theBombBomb = rowsToBitmap(7, hex`3e415541415d413e`);   // the Bomb Bomb
+let theBombBombHit = rowsToBitmap(7, hex`3e4155414149553e`);   // the Bomb Bomb, hit

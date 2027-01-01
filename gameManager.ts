@@ -49,12 +49,12 @@ class GameManager {
             return;
         }
 
-        // Level won or lost: keep the last frame on the matrices, show a face on the micro:bit, wait for B
+        // Level won: a happy face on the micro:bit. Lost: GAME OVER on the matrices. Then wait for B
         let level = this._levelManager.getLevel();
         if(level.isComplete() || level.isFailed()) {
             if(!this._endShown) {
-                // showLeds literals, not showIcon: showIcon pulls in the whole icon table, about 2.5 KB
                 if(level.isComplete()) {
+                    // showLeds, not showIcon: showIcon pulls in the whole icon table, about 2.5 KB
                     basic.showLeds(`
                         . . . . .
                         . # . # .
@@ -63,13 +63,7 @@ class GameManager {
                         . # # # .
                         `, 0);
                 } else {
-                    basic.showLeds(`
-                        . . . . .
-                        . # . # .
-                        . . . . .
-                        . # # # .
-                        # . . . #
-                        `, 0);
+                    Display.showGameOver();
                 }
                 this._endShown = true;
             }

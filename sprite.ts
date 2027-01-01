@@ -1,5 +1,8 @@
 namespace Grafix {
 
+    // How long a sprite shows its hit bitmap after being hit, and how long a dying sprite shows it before it goes
+    export const HIT_FLASH_MS = 250;
+
     export class Sprite {
 
         _id: string;
@@ -17,7 +20,8 @@ namespace Grafix {
         _bounds: number[];
         _deltaSum = 0;
         _speedControl = 250;
-        _hitFramesToShow = 0;
+        _hitUntil = 0;      // runningTime until which the hit bitmap shows
+        _lastX: number;     // x when collisions were last checked, to catch sprites that pass through each other
         _tracker: SpriteTracker;
         _isDying: boolean = false;
         _childSpriteCount: number = 0;
@@ -40,14 +44,15 @@ namespace Grafix {
             this._speedControl = speed;
             this._hitBitmap = hitBitmap;
             this._tracker = tracker;
+            this._lastX = startingX;
         }
 
         //This method should be called once per frame of your application and will cause the Sprite to updates its position, shape etc based on current settings
         tick(tic: TickInfo) {     
 
-            if(this._isDying && this._hitFramesToShow <= 0){
-                this._isAlive = false;
-                this._tracker.spriteDied(this);
+            if(this._isDying) {
+                // A dying sprite stops moving and firing, flashes its hit bitmap, then goes
+                if(!this.isFlashing()) this.die();
                 return;
             }
 
@@ -83,7 +88,8 @@ namespace Grafix {
             this._pX = this._pX + this._vX;         
             this._pY = this._pY + this._vY;
 
-            if(this._pX + this._width >= this._bounds[2] || this._pX <= this._bounds[0]) {
+            // Turn round when the rightmost pixel reaches bounds[2] or the leftmost reaches bounds[0] (both inclusive)
+            if(this._pX + this._width > this._bounds[2] || this._pX <= this._bounds[0]) {
                 this._vX = -this._vX
             } 
 
@@ -94,22 +100,31 @@ namespace Grafix {
         
         //This method will be called if the sprite has been hit (maybe it got hit by a missile, or crashed into a robot!)
         public boom(hitStrength: number) {
+            if(!this.canCollide()) return;
             this._health = this._health - hitStrength;
-            this._isAlive = this._health > 0;
-            if(this._isAlive) 
-                this._hitFramesToShow = 3 
-            else 
-                this._tracker.spriteDied(this);
+            this._hitUntil = input.runningTime() + HIT_FLASH_MS;
+            if(this._health <= 0) this.startDying();
         }
 
+        // Out of health: flash, then go (see tick). LazerRound overrides this to go at once.
+        startDying() {
+            this._isDying = true;
+        }
+
+        die() {
+            this._isDying = false;
+            this._isAlive = false;
+            this._tracker.spriteDied(this);
+        }
+
+        isFlashing(): boolean {
+            return input.runningTime() < this._hitUntil;
+        }
+
+        // No side effects: how often the display is drawn does not change the game
         public getBitmap(): number[][]  {
-            if(this._hitFramesToShow > 0) {
-                this._hitFramesToShow--
-                return this._hitBitmap
-            } else {
-                return this._bitmap;
-            }
-        }  
+            return this.isFlashing() ? this._hitBitmap : this._bitmap;
+        }
 
         public getXPosition(): number {
             return this._pX;
@@ -150,6 +165,8 @@ namespace Grafix {
             return this._isAlive && !this._isDying;
         }
 
+        // Damage dealt to the other sprite for each frame the two overlap: a sprite that stays in contact
+        // for several frames, like the tall vBar or a bullet with more health, does more damage
         public getPower(): number {
             return 1;   
         }
@@ -162,8 +179,6 @@ namespace Grafix {
 
 class LazerRound extends Grafix.Sprite {
     
-    _power: number; 
-
     constructor(id: string, startingX: number, startingY: number, xVelocity: number, yVelocity: number, image: number[][], isBaddy: boolean, health: number, bounds: number[], hitBitmap: number[][], speed: number, tracker: SpriteTracker) {
         super(id, startingX, startingY, xVelocity, yVelocity, image, isBaddy, health, bounds, hitBitmap, speed, tracker);
     }
@@ -178,9 +193,13 @@ class LazerRound extends Grafix.Sprite {
         } 
 
         if(this._pX > this._bounds[2] || this._pX < 0) {
-            this._isAlive = false
-            this._tracker.spriteDied(this)
+            this.die()
         }
+    }
+
+    // A spent round just vanishes
+    startDying() {
+        this.die();
     }
 
 }

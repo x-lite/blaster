@@ -14,6 +14,9 @@ class GameManager {
     _buttonBPressed: boolean;
 
     _pause: number = 50;
+    _endShown: boolean;
+    _started: boolean;     // false while the GET READY! screen waits for fire (A)
+    _introStep: number;
     
     constructor() {
         input.onButtonPressed(Button.A, () => {
@@ -26,12 +29,16 @@ class GameManager {
     }
 
     reset() {
+        basic.clearScreen();
         this._baddyManager = new SpriteManager();
         this._goodyManager = new SpriteManager();
         this._levelManager = new LevelManager(this._baddyManager, this._goodyManager);
         this._baddies = [];
         this._goodies = [];
-        this._lastTick = 0;
+        this._lastTick = input.runningTime();
+        this._endShown = false;
+        this._started = false;
+        this._introStep = 0;
         this._buttonAPressed = false;
         this._buttonBPressed = false;
     }
@@ -43,6 +50,40 @@ class GameManager {
 
         if(this._buttonBPressed) {
             this.reset();
+            return;
+        }
+
+        // Opening screen until fire (A) is pressed; that press starts the game without firing a shot
+        if(!this._started) {
+            if(!this._buttonAPressed) {
+                Display.showIntro(this._introStep++);
+                basic.pause(this._pause);
+                return;
+            }
+            this._buttonAPressed = false;
+            this._started = true;
+            this._lastTick = input.runningTime();
+        }
+
+        // Level won: a happy face on the micro:bit. Lost: GAME OVER on the matrices. Then wait for B
+        let level = this._levelManager.getLevel();
+        if(level.isComplete() || level.isFailed()) {
+            if(!this._endShown) {
+                if(level.isComplete()) {
+                    // showLeds, not showIcon: showIcon pulls in the whole icon table, about 2.5 KB
+                    basic.showLeds(`
+                        . . . . .
+                        . # . # .
+                        . . . . .
+                        # . . . #
+                        . # # # .
+                        `, 0);
+                } else {
+                    Display.showGameOver();
+                }
+                this._endShown = true;
+            }
+            basic.pause(this._pause);
             return;
         }
 
@@ -59,7 +100,7 @@ class GameManager {
         let collisionInfo = this.checkCollisions(); 
         let tickInfo = new TickInfo(delta, joystickData, collisionInfo)
         
-        this._levelManager.getLevel().tick(tickInfo);   //TODO - is it better to call tick on the manager, or ask for level and call tick on the level?
+        level.tick(tickInfo);
         Display.render(this._sprites); 
         basic.pause(this._pause);
         
@@ -81,12 +122,16 @@ class GameManager {
             this.checkForCollisionWithBaddiesAndAddIfFound(goody, collisions);
         });
 
+        this._sprites.forEach((sprite: Grafix.Sprite, index: number) => {
+            sprite._lastX = sprite.getXPosition();
+        });
+
         return collisions;
     }
 
     private checkForCollisionWithBaddiesAndAddIfFound(obj: Grafix.Sprite, collisions: CollisionInfo[]) {
         this._baddies.forEach((baddy: Grafix.Sprite, index: number) => {
-            if(baddy.canCollide()) {
+            if(baddy.canCollide() && obj.canCollide()) {
                 if(this.spritesOverlap(baddy, obj)) {
                     collisions.push(new CollisionInfo(obj, baddy));
                 } 
@@ -94,16 +139,21 @@ class GameManager {
         });
     }
 
+    // True if the sprites share a pixel, or have passed through each other since the last check
+    // (two sprites closing at 2 pixels a step, like bullets fired at each other, can swap places without ever overlapping)
     private spritesOverlap(spriteA: Grafix.Sprite, spriteB: Grafix.Sprite): boolean {
-        let horizontalOverlap = 
-            spriteA.getXPosition() <= spriteB.getXPosition() + spriteB.getWidth() &&
-            spriteA.getXPosition() + spriteA.getWidth() >= spriteB.getXPosition() 
-
         let verticalOverlap =
             spriteA.getYPosition() < spriteB.getYPosition() + spriteB.getHeight() &&
             spriteA.getYPosition() + spriteA.getHeight() > spriteB.getYPosition();
+        if(!verticalOverlap) return false;
 
-        return horizontalOverlap && verticalOverlap;
+        let aX = spriteA.getXPosition();
+        let bX = spriteB.getXPosition();
+        let horizontalOverlap = aX < bX + spriteB.getWidth() && aX + spriteA.getWidth() > bX;
+
+        let crossed = (spriteA._lastX < spriteB._lastX && aX > bX) || (spriteA._lastX > spriteB._lastX && aX < bX);
+
+        return horizontalOverlap || crossed;
     }
 }
 

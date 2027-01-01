@@ -49,8 +49,6 @@ class Level1 implements Level {
             this.stageOneTick(tickInfo)
         } else if(this._levelStage ==2) {
             this.stageTwoTick(tickInfo) 
-        } else {
-            this.stageThreeTick(tickInfo)
         }
   
     }
@@ -72,14 +70,9 @@ class Level1 implements Level {
     }
 
     stageTwoTick(tickInfo: TickInfo) {
-      if(this._baddy._isAlive) {
-      } else {
-          this._levelStage = 3;
+      if(!this._baddy._isAlive) {
+          this._levelStage = 3;   // the Bomb Bomb is gone: level won
       }
-    }
-
-    stageThreeTick(tickInfo: TickInfo) {
-        //TODO!
     }
 
 
@@ -91,7 +84,11 @@ class Level1 implements Level {
     }
 
     isComplete():boolean {
-        return false;
+        return this._levelStage == 3;
+    }
+
+    isFailed():boolean {
+        return !this._goody._isAlive;
     }
     
     getName() : string {

@@ -1,0 +1,11 @@
+{
+  "name": "blaster-tests",
+  "private": true,
+  "description": "Node tests for blaster (not part of the game itself)",
+  "scripts": {
+    "test": "node tests/run.js"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  }
+}

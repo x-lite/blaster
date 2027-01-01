@@ -26,28 +26,29 @@ The chain starts at the bottom row and climbs a row at a time. With `DISPLAY_LAY
 
 At start-up each display row lights up in turn, top to bottom. If they light in another order, the chain isn't wired the way `DISPLAY_LAYOUT` says.
 
-## Controls
+## Playing
+
+The game opens with GET READY! and PRESS FIRE TO START scrolling underneath. Press A to start.
 
 * Joystick: move
-* A: fire
-* B: restart
+* A: start, then fire (2 shots on screen at once; 5 once the boss arrives)
+* B: back to GET READY! at any time
 
-## Build locally
+Shoot down 5 raiders (the micro:bit's top row counts them) and the Bomb Bomb arrives. It fires full-height bars and small diving raiders. Destroy it and the display shows YOU WIN!; lose your ship and it shows GAME OVER. Press B to play again.
+
+Sprites move at set speeds in milliseconds per step (`BULLET_MS_PER_STEP` and the others at the top of the sprite classes in `sprite.ts`), so the pace stays the same however long a frame takes to draw.
+
+## Build and test locally
 
 Needs Node.js 18 or newer.
 
 ```bash
 npx makecode build
+npm install
+npm test
 ```
 
-## Use as Extension
-
-This repository can be added as an **extension** in MakeCode.
-
-* open [https://makecode.microbit.org/](https://makecode.microbit.org/)
-* click on **New Project**
-* click on **Extensions** under the gearwheel menu
-* search for **https://github.com/x-lite/blaster** and import
+`mkc.json` points the build at the live MakeCode editor, which has a tighter program-size limit than beta; the game is close to it. `npm test` runs `tests/run.js`: it runs the game logic in Node with stand-ins for the micro:bit and the display, and checks collisions, hits and dying, losing and winning, the opening screen, B, and that sprite speeds don't depend on the frame time. CI runs the live and beta builds and the tests on every push.
 
 ## Edit this project ![Build status badge](https://github.com/x-lite/blaster/workflows/MakeCode/badge.svg)
 

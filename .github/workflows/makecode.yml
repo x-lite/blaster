@@ -12,5 +12,15 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20.x
-      - name: Build with the MakeCode CLI
+      # mkc.json points the CLI at the live editor, which has the tighter size limit
+      - name: Build for the live editor
         run: npx --yes makecode build
+      - name: Build for the beta editor
+        run: |
+          echo '{"targetWebsite":"https://makecode.microbit.org/beta"}' > mkc.json
+          npx --yes makecode build
+          git checkout mkc.json
+      - name: Run the tests
+        run: |
+          npm ci
+          npm test

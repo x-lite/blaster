@@ -13,8 +13,8 @@ function rowsToBitmap(width: number, rows: Buffer): number[][] {
 
 let rocket = rowsToBitmap(3, hex`040304`);   // the player's ship
 let rocketHit = rowsToBitmap(3, hex`070507`);   // the ship, hit
-let tie = rowsToBitmap(3, hex`070207`);   // TIE fighter
-let tieHitBitmap = rowsToBitmap(4, hex`090e0b0e`);   // TIE fighter, hit
+let raider = rowsToBitmap(3, hex`070207`);   // enemy fighter
+let raiderHit = rowsToBitmap(4, hex`090e0b0e`);   // enemy fighter, hit
 
 let vBar: number[][] = [];
 for (let i = 0; i < DISPLAY_HEIGHT; i++) vBar.push([1]);

@@ -20,11 +20,11 @@ Regenerate the diagram with `python3 docs/wiring.py docs/wiring.svg`.
 | Joystick X | P0 |
 | Joystick Y | P2 |
 
-All 12 matrices sit on one chain, arranged as 3 rows of 4: a 32 x 24 pixel display (`MATRICES_PER_ROW`, `MATRIX_ROWS` in `display.ts`).
+All the matrices sit on one chain. As shipped that is 3 rows of 4: a 32 x 24 pixel display. The size is set in the configuration block at the top of `display.ts`: `MATRICES_PER_ROW`, and `MATRIX_ROWS` for any number of rows. The game scales to the height.
 
-The middle module is mounted turned 180° so each DOUT sits next to the following DIN and the links between rows are short jumpers. `ROW_ROTATED` in `display.ts` corrects its picture; set an entry to `false` if you mount that row the normal way up.
+The chain starts at the bottom row and climbs a row at a time. With `SERPENTINE = true`, every second row (counting from the bottom, which is the normal way up) is mounted turned 180°, so each DOUT sits next to the following DIN and the links between rows are short jumpers; the driver turns those rows' picture back. Set `SERPENTINE = false` if every row is mounted the normal way up.
 
-At start-up each display row lights up in turn, bottom to top. If they light in the wrong order, reorder `ROW_CHAIN_GROUP` in `display.ts`.
+At start-up each display row lights up in turn, bottom to top. If they light in another order, the chain isn't wired bottom row first.
 
 ## Controls
 

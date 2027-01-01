@@ -1,6 +1,10 @@
+# Usage: python3 docs/wiring.py docs/wiring.svg [rows]   (rows defaults to 3; match MATRIX_ROWS)
 import sys
 out = sys.argv[1]
-W, H = 1200, 1130
+NROWS = int(sys.argv[2]) if len(sys.argv) > 2 else 3
+ROW_PITCH = 170
+T = (NROWS - 3) * ROW_PITCH  # everything below the title is drawn for 3 rows, then shifted by T
+W, H = 1200, 1130 + T
 C = dict(v5='#d0342c', gnd='#222', v3='#e08a00', din='#1e9e4a', cs='#0a9396', clk='#2463c9', jx='#8a3ffc', jy='#d6457f')
 e = []
 def a(s): e.append(s)
@@ -12,15 +16,27 @@ def text(x, y, s, size=13, anchor='start', weight='normal', fill='#222'):
 
 a('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" font-family="Helvetica, Arial, sans-serif">' % (W, H))
 a('<rect width="100%" height="100%" fill="#fff"/>')
-text(30, 34, 'Blaster: 3-row display wiring (breadboard)', 22, weight='bold')
+text(30, 34, 'Blaster: %d-row display wiring (breadboard)' % NROWS, 22, weight='bold')
 text(1170, 34, 'Dot = connection. Crossing wires without a dot are not connected.', 12, 'end', fill='#666')
+a('<g transform="translate(0,%d)">' % T)
 
-# ---- Matrix rows: (name, y, chain indices left->right, game y range, group, turned 180°) ----
-# The middle module is turned 180° (ROW_ROTATED in display.ts), so its DIN is on the left
-# beside the bottom row's DOUT, and its DOUT is on the right beside the top row's DIN.
-rows = [('TOP row', 60, range(0, 4), 'y 16–23', 'chain group 0 · last on chain', False),
-        ('MIDDLE row', 230, range(7, 3, -1), 'y 8–15', 'chain group 1 · turned 180°', True),
-        ('BOTTOM row', 400, range(8, 12), 'y 0–7', 'chain group 2 · first after micro:bit', False)]
+# ---- Matrix rows: (name, y, chain indices left->right, game y range, notes, turned 180°) ----
+# Matches display.ts with SERPENTINE = true: the chain climbs from the bottom row, and every
+# second row is turned 180°, so each DOUT sits beside the next row's DIN.
+# Row r (0 = bottom) is drawn at y = 400 - r * ROW_PITCH, so the bottom row stays beside the breadboard.
+rows = []
+for r in range(NROWS - 1, -1, -1):
+    g = NROWS - 1 - r
+    rot = r % 2 == 1
+    idx = range(g * 4 + 3, g * 4 - 1, -1) if rot else range(g * 4, g * 4 + 4)
+    name = 'Row %d' % (r + 1) + (' (bottom)' if r == 0 else ' (top)' if r == NROWS - 1 else '')
+    notes = ['chain group %d' % g]
+    if rot: notes.append('turned 180°')
+    if r == 0: notes.append('first after micro:bit')
+    elif r == NROWS - 1: notes.append('last on chain')
+    rows.append((name, 400 - r * ROW_PITCH, idx, 'y %d–%d' % (r * 8, r * 8 + 7), notes, rot))
+top_y = rows[0][1]
+top_vcc, top_gnd = (top_y + 100, top_y + 80) if rows[0][5] else (top_y + 20, top_y + 40)
 for name, y, idx, yr, grp, rot in rows:
     a('<rect x="270" y="%d" width="660" height="120" rx="6" fill="#1d3b2a"/>' % y)
     for i, n in enumerate(idx):
@@ -43,9 +59,14 @@ for name, y, idx, yr, grp, rot in rows:
             text(hx + 15, py + 4, lab, 9, 'middle', fill='#fff')
     text(20, y + 40, name, 15, weight='bold')
     text(20, y + 60, 'game ' + yr, 12, fill='#555')
-    text(20, y + 77, grp.split(' · ')[0], 12, fill='#555')
-    if ' · ' in grp: text(20, y + 94, grp.split(' · ')[1], 12, fill='#555')
-text(600, 548, 'Three 4-in-1 MAX7219 modules, viewed from the LED side. Top and bottom: DIN on the right. Middle: turned 180°, DIN on the left.', 13, 'middle', fill='#444')
+    for k, line in enumerate(grp):
+        text(20, y + 77 + k * 17, line, 12, fill='#555')
+caption = '%d × 4-in-1 MAX7219 modules, viewed from the LED side.' % NROWS
+if NROWS > 1:
+    caption += ' Rows 1, 3, …: DIN on the right. Rows 2, 4, …: turned 180°, DIN on the left.'
+else:
+    caption += ' DIN on the right.'
+text(600, 548, caption, 13, 'middle', fill='#444')
 
 # ---- Breadboard ----
 a('<rect x="30" y="590" width="1140" height="282" rx="10" fill="#f4f0e6" stroke="#d8d0bc"/>')
@@ -101,8 +122,8 @@ wire([(340, 740), (390, 740), (390, 648), (510, 648), (510, 690)], C['jy'])
 wire([(340, 760), (405, 760), (405, 660), (470, 660), (470, 690)], C['jx'])
 
 # ---- Display power: buses up the right side, one tap per row ----
-wire([(1080, 826), (1080, 100)], C['gnd']); dot(1080, 826, C['gnd']); dot(1080, 634, C['gnd'])
-wire([(1120, 848), (1120, 80)], C['v5']); dot(1120, 848, C['v5'])
+wire([(1080, 826), (1080, top_gnd)], C['gnd']); dot(1080, 826, C['gnd']); dot(1080, 634, C['gnd'])
+wire([(1120, 848), (1120, top_vcc)], C['v5']); dot(1120, 848, C['v5'])
 for _, y, _i, _y, _g, rot in rows:
     vcc, gnd = (y + 100, y + 80) if rot else (y + 20, y + 40)
     wire([(1120, vcc), (930, vcc)], C['v5']); dot(1120, vcc, C['v5'])
@@ -114,14 +135,19 @@ wire([(690, 690), (690, 572), (990, 572), (990, 480), (930, 480)], C['cs'])
 wire([(650, 690), (650, 584), (1010, 584), (1010, 460), (930, 460)], C['din'])
 
 # ---- Chain: short links at the row ends ----
-# bottom DOUT/CS/CLK (left) -> middle DIN/CS/CLK (left, pins reversed because it is turned)
-wire([(270, 500), (210, 500), (210, 250), (270, 250)], C['clk'])
-wire([(270, 480), (225, 480), (225, 270), (270, 270)], C['cs'])
-wire([(270, 460), (240, 460), (240, 290), (270, 290)], C['din'])
-# middle DOUT/CS/CLK (right) -> top DIN/CS/CLK (right)
-wire([(930, 250), (950, 250), (950, 160), (930, 160)], C['clk'])
-wire([(930, 270), (965, 270), (965, 140), (930, 140)], C['cs'])
-wire([(930, 290), (980, 290), (980, 120), (930, 120)], C['din'])
+for r in range(NROWS - 1):
+    L = 400 - r * ROW_PITCH   # lower row
+    U = L - ROW_PITCH         # row above
+    if r % 2 == 0:
+        # normal row's DOUT/CS/CLK (left) -> turned row's DIN/CS/CLK (left, pins reversed)
+        wire([(270, L + 100), (210, L + 100), (210, U + 20), (270, U + 20)], C['clk'])
+        wire([(270, L + 80), (225, L + 80), (225, U + 40), (270, U + 40)], C['cs'])
+        wire([(270, L + 60), (240, L + 60), (240, U + 60), (270, U + 60)], C['din'])
+    else:
+        # turned row's DOUT/CS/CLK (right) -> normal row's DIN/CS/CLK (right)
+        wire([(930, L + 20), (950, L + 20), (950, U + 100), (930, U + 100)], C['clk'])
+        wire([(930, L + 40), (965, L + 40), (965, U + 80), (930, U + 80)], C['cs'])
+        wire([(930, L + 60), (980, L + 60), (980, U + 60), (930, U + 60)], C['din'])
 
 # ---- Legend ----
 lx, ly = 30, 900
@@ -141,12 +167,13 @@ notes = ['Power the display from its own 5V supply, not the micro:bit. A fully l
          'Power the joystick from 3V, not 5V: the micro:bit analog inputs read 0–3.3 V.',
          'MAX7219 on 5V wants ≥ 3.5 V logic; the micro:bit gives 3.3 V. It usually works. If the display',
          'glitches, put a 74HCT125 level shifter on DIN, CS and CLK.',
-         'Chain order is taken from the code (ROW_CHAIN_GROUP = [2, 1, 0]). If rows light in the wrong order',
-         'at start-up, change ROW_CHAIN_GROUP in display.ts rather than rewiring.',
-         'The middle module is mounted upside down so every link is a short jumper; ROW_ROTATED',
-         '= [false, true, false] in display.ts turns its picture back the right way up.']
+         'The chain starts at the bottom row and climbs a row at a time. Set MATRIX_ROWS = %d in display.ts.' % NROWS,
+         'Rows light bottom to top at start-up; another order means the chain is wired differently.',
+         'Every second row is mounted upside down so every link is a short jumper; SERPENTINE = true',
+         'in display.ts turns those rows back the right way up.']
 for i, n in enumerate(notes):
     bullet = i in (0, 2, 3, 4, 6, 8)
     text(nx + (0 if bullet else 12), ly + 22 + i * 19, ('• ' if bullet else '') + n, 12, fill='#333')
+a('</g>')
 a('</svg>')
 open(out, 'w').write('\n'.join(e))

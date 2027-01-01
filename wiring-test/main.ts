@@ -1,33 +1,36 @@
-// Wiring test for the 3x4 MAX7219 display. Starts at power-on, runs forever, needs no input.
+// Wiring test for a MAX7219 display of MATRIX_ROWS rows of 4-in-1 modules. Starts at power-on,
+// runs forever, needs no input.
 //
-// VERSION: v3 (2026-12-31) - self-test, phase numbers, repeating cycle, middle row turned 180 degrees.
-// At power-on the micro:bit's own LEDs scroll "v3", then show the phase number 0-4.
-// If you don't see "v3" scroll, this is not the build running on the micro:bit.
-// The micro:bit's own LEDs show the phase number, so you can see the program is running.
+// VERSION: v4 (2027-01-01) - any number of rows, set below; alternate rows turned 180 degrees.
+// At power-on the micro:bit's own LEDs scroll the version and the configured size, e.g. "v4 3x4"
+// (rows x matrices per row), then show the phase number 0-4.
+// If you don't see "v4" scroll, this is not the build running on the micro:bit.
 // The phases repeat, about 30 s a cycle, so you can fix a wire and watch the next cycle.
 //
 // 0. Self-test: the bottom-right matrix (nearest the micro:bit) goes fully lit for 3 s
 //    using the MAX7219's built-in test mode, which needs no set-up.
 //                                                         -> checks power, ground and its DIN/CS/CLK
-// 1. Rows light bottom to top, one at a time.            -> checks ROW_CHAIN_GROUP
+// 1. Rows light bottom to top, one at a time.            -> checks the chain order
 // 2. Each matrix gets an "L" in its bottom-left corner,
 //    one by one, left to right, bottom row first.        -> checks matrix order and orientation
 //    (every L should read upright: bar up the left, bar along the bottom)
-// 3. A 1-pixel frame round the whole 32x24 screen.       -> checks the outer edges
+// 3. A 1-pixel frame round the whole screen.             -> checks the outer edges
 // 4. A 6x6 ball bounces forever, touching every edge.    -> checks bounds and sprites spanning matrices
 //
-// Geometry, pin choice, chain order, rotation and bit order match ../display.ts. If you change
-// ROW_CHAIN_GROUP or ROW_ROTATED there, change them here too.
+// Geometry, pin choice, chain order, rotation and bit order match ../display.ts. Keep the
+// configuration below the same as the one at the top of display.ts.
 
+// ---- Configuration: set these to match the hardware ----
+const MATRICES_PER_ROW = 4;  // 4 for the usual 4-in-1 modules
+const MATRIX_ROWS = 3;       // any number of rows, 1 or more
+const SERPENTINE = true;     // every other row turned 180 degrees (bottom row the normal way up)
+// ---------------------------------------------------------
+
+const VERSION = "v4";  // bump with the VERSION line at the top
 const MATRIX_WIDTH = 8;
-const MATRICES_PER_ROW = 4;
-const MATRIX_ROWS = 3;
 const MATRIX_COUNT = MATRICES_PER_ROW * MATRIX_ROWS;
 const DISPLAY_WIDTH = MATRICES_PER_ROW * MATRIX_WIDTH;
 const DISPLAY_HEIGHT = MATRIX_ROWS * MATRIX_WIDTH;
-const ROW_CHAIN_GROUP = [2, 1, 0];
-const VERSION = "v3";  // bump with the VERSION line at the top
-const ROW_ROTATED = [false, true, false];  // middle row is mounted turned 180 degrees
 
 const PIN_CS = DigitalPin.P16;
 const PIN_MOSI = DigitalPin.P15;
@@ -48,10 +51,19 @@ let vrams: number[][] = [];
 
 let rotated: boolean[] = [];
 
+/* The chain climbs from the bottom row, so the top row is group 0, written first */
+function rowChainGroup(row: number): number {
+    return MATRIX_ROWS - 1 - row;
+}
+
+function rowRotated(row: number): boolean {
+    return SERPENTINE && row % 2 == 1;
+}
+
 /* A rotated row runs right to left along the chain */
 function chainIndex(col: number, row: number): number {
-    let c = ROW_ROTATED[row] ? MATRICES_PER_ROW - 1 - col : col;
-    return ROW_CHAIN_GROUP[row] * MATRICES_PER_ROW + c;
+    let c = rowRotated(row) ? MATRICES_PER_ROW - 1 - col : col;
+    return rowChainGroup(row) * MATRICES_PER_ROW + c;
 }
 
 function reverseBits(b: number): number {
@@ -118,7 +130,7 @@ function selfTest() {
 function initDisplay() {
     for (let m = 0; m < MATRIX_COUNT; m++) rotated.push(false);
     for (let row = 0; row < MATRIX_ROWS; row++) {
-        for (let col = 0; col < MATRICES_PER_ROW; col++) rotated[chainIndex(col, row)] = ROW_ROTATED[row];
+        for (let col = 0; col < MATRICES_PER_ROW; col++) rotated[chainIndex(col, row)] = rowRotated(row);
     }
     pins.digitalWritePin(PIN_CS, 1);
     pins.spiPins(PIN_MOSI, PIN_MISO, PIN_SCK);
@@ -207,7 +219,7 @@ function bounce() {
     }
 }
 
-basic.showString(VERSION);
+basic.showString(VERSION + " " + MATRIX_ROWS + "x" + MATRICES_PER_ROW);
 initDisplay();
 
 basic.forever(() => {

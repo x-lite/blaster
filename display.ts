@@ -1,8 +1,16 @@
 // Display geometry: MATRIX_ROWS rows of MATRICES_PER_ROW 8x8 MAX7219 matrices, all on one chain.
 // Game coordinates: x=0 is the left edge, y=0 is the bottom edge.
+//
+// ---- Configuration: set these to match the hardware ----
+const MATRICES_PER_ROW = 4;  // 4 for the usual 4-in-1 modules
+const MATRIX_ROWS = 3;       // any number of rows, 1 or more
+// true: every other row is mounted turned 180 degrees (bottom row the normal way up), so each
+//       DOUT sits next to the following DIN and the links between rows are short jumpers.
+// false: every row the normal way up, with long links from each row's left end to the next row's right end.
+const SERPENTINE = true;
+// ---------------------------------------------------------
+
 const MATRIX_WIDTH = 8;
-const MATRICES_PER_ROW = 4;
-const MATRIX_ROWS = 3;
 const MATRIX_COUNT = MATRICES_PER_ROW * MATRIX_ROWS;
 const DISPLAY_WIDTH = MATRICES_PER_ROW * MATRIX_WIDTH;
 const DISPLAY_HEIGHT = MATRIX_ROWS * MATRIX_WIDTH;
@@ -10,15 +18,19 @@ const MAX_X = DISPLAY_WIDTH - 1;
 const MAX_Y = DISPLAY_HEIGHT - 1;
 let _BOUNDS: number[] = [0, 0, MAX_X, MAX_Y];
 
-// Which group of MATRICES_PER_ROW matrices along the chain drives each display row, bottom row first.
-// Group 0 is the first MATRICES_PER_ROW matrices written (farthest from the micro:bit), group 1 the next, ...
-// The start-up pattern lights the rows bottom to top: if they light in the wrong order, reorder this.
-const ROW_CHAIN_GROUP = [2, 1, 0];
+// The chain starts at the bottom row (nearest the micro:bit) and climbs a row at a time.
+// Group 0 is the first MATRICES_PER_ROW matrices written, which end up farthest along the chain,
+// so the top row is group 0 and the bottom row is group MATRIX_ROWS - 1.
+// The start-up pattern lights the rows bottom to top: if they light in another order, the wiring differs.
+function rowChainGroup(row: number): number {
+    return MATRIX_ROWS - 1 - row;
+}
 
-// Which display rows are mounted turned 180 degrees, bottom row first. Turning the middle row
-// puts each DOUT next to the following DIN, so the links between rows are short jumpers.
-// Only the driver below knows about this: game coordinates are the same for every row.
-const ROW_ROTATED = [false, true, false];
+// Whether a display row (0 = bottom) is mounted turned 180 degrees. Only the driver below
+// knows about this: game coordinates are the same for every row.
+function rowRotated(row: number): boolean {
+    return SERPENTINE && row % 2 == 1;
+}
 
 namespace Display {
 
@@ -101,7 +113,7 @@ namespace Display {
             this._write(vrams);
         }
 
-        /* Light each display row in turn, bottom to top, so ROW_CHAIN_GROUP can be checked by eye */
+        /* Light each display row in turn, bottom to top, so the chain order can be checked by eye */
         public showRowOrder() {
             for (let row = 0; row < MATRIX_ROWS; row++) {
                 let vrams = this._emptyVrams();
@@ -116,7 +128,7 @@ namespace Display {
 
         /* A rotated row runs right to left along the chain */
         _chainIndex(col: number, row: number): number {
-            return ROW_CHAIN_GROUP[row] * MATRICES_PER_ROW + (ROW_ROTATED[row] ? MATRICES_PER_ROW - 1 - col : col);
+            return rowChainGroup(row) * MATRICES_PER_ROW + (rowRotated(row) ? MATRICES_PER_ROW - 1 - col : col);
         }
 
         _emptyVrams(): number[][] {
@@ -164,7 +176,7 @@ namespace Display {
 
         public addSprite(bitmap: number[][], xPos: number, yPos: number, col: number, row: number, vram: number[]) {
             let minY = row * MATRIX_WIDTH;
-            let rotated = ROW_ROTATED[row];
+            let rotated = rowRotated(row);
             //Bitmap rows are stored top-down; vram row 0 is the bottom of the matrix
             for (let bitmapRow = 0; bitmapRow < bitmap.length; bitmapRow++) {
                 let y = yPos + bitmapRow - minY;

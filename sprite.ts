@@ -3,6 +3,9 @@ namespace Grafix {
     // How long a sprite shows its hit bitmap after being hit, and how long a dying sprite shows it before it goes
     export const HIT_FLASH_MS = 250;
 
+    // Most steps a sprite takes in one frame, so a long stall doesn't make sprites jump across the display
+    export const MAX_STEPS_PER_FRAME = 3;
+
     export class Sprite {
 
         _id: string;
@@ -14,40 +17,44 @@ namespace Grafix {
         _hitBitmap:number [][];
         _width: number;
         _height: number;
-        _isBaddy: boolean;
         _isAlive: boolean;
         _health: number;
         _bounds: number[];
-        _deltaSum = 0;
-        _speedControl = 250;
+        _deltaSum = 0;      // ms since the last step, not yet spent
+        _msPerStep: number; // how often the sprite moves a step, in ms
         _hitUntil = 0;      // runningTime until which the hit bitmap shows
         _lastX: number;     // x when collisions were last checked, to catch sprites that pass through each other
         _tracker: SpriteTracker;
         _isDying: boolean = false;
         _childSpriteCount: number = 0;
-        _twiddleBit = false;
-    
 
-        constructor(id: string, startingX: number, startingY: number, xVelocity: number, yVelocity: number, image: number[][], isBaddy: boolean, health: number, bounds: number[], hitBitmap: number[][], speed: number, tracker: SpriteTracker) {
+        // Only subclasses call this; each has a short constructor of its own
+        constructor(id: string, startingX: number, startingY: number, xVelocity: number, yVelocity: number,
+                    image: number[][], hitBitmap: number[][], health: number, bounds: number[], msPerStep: number, tracker: SpriteTracker) {
             this._id = id;
             this._pX=startingX;
             this._pY=startingY;
             this._vX=xVelocity;
             this._vY=yVelocity;
-            this._bitmap=image;
-            this._width = image[0].length; //TODO - assuming bitmap is same width across all rows so can just check the first row
-            this._height = image.length;
-            this._isBaddy = isBaddy;
+            this.setLook(image, hitBitmap);
             this._isAlive = true;
             this._health = health;
             this._bounds = bounds;
-            this._speedControl = speed;
-            this._hitBitmap = hitBitmap;
+            this._msPerStep = msPerStep;
             this._tracker = tracker;
             this._lastX = startingX;
         }
 
-        //This method should be called once per frame of your application and will cause the Sprite to updates its position, shape etc based on current settings
+        // The size comes from the normal bitmap; every row is the same width
+        setLook(image: number[][], hitBitmap: number[][]) {
+            this._bitmap = image;
+            this._hitBitmap = hitBitmap;
+            this._width = image[0].length;
+            this._height = image.length;
+        }
+
+        // Called once a frame: fires if it can, then takes a step for each _msPerStep that has passed,
+        // so sprites move at the same speed however long a frame takes
         tick(tic: TickInfo) {     
 
             if(this._isDying) {
@@ -60,9 +67,10 @@ namespace Grafix {
                 this.doFire();
             }
 
-            if(this.canMove(tic._delta)) {
-                this.doMove(tic)
-            } 
+            let steps = this.stepsDue(tic._delta);
+            for(let i = 0; i < steps && this._isAlive; i++) {
+                this.doMove(tic);
+            }
         }
 
         canFire(tic: TickInfo) {
@@ -73,15 +81,15 @@ namespace Grafix {
             //no op
         }
 
-        canMove(delta: number): boolean {
+        stepsDue(delta: number): number {
             this._deltaSum += delta;
-            //Logger.debug(this._id + "._canMove: if " + this._deltaSum + ">" + this._speedControl)
-            if(this._deltaSum > this._speedControl) {
-                this._deltaSum = 0; //reset
-                return true;
-            } else {
-                return false;
+            let steps = Math.idiv(this._deltaSum, this._msPerStep);
+            if(steps >= MAX_STEPS_PER_FRAME) {
+                this._deltaSum = 0;     // drop the rest of a long stall
+                return MAX_STEPS_PER_FRAME;
             }
+            this._deltaSum -= steps * this._msPerStep;
+            return steps;
         }
 
         doMove(tic: TickInfo) {
@@ -157,10 +165,6 @@ namespace Grafix {
             if(this._pY > this._bounds[1]) this._pY = this._pY - 1;
         }
 
-        public isBaddy():boolean {
-            return this._isBaddy;
-        }
-
         public canCollide() {
             return this._isAlive && !this._isDying;
         }
@@ -177,10 +181,18 @@ namespace Grafix {
     }
 }
 
+// How often each kind of sprite moves a step. These match how fast the game has always played at
+// its usual 60 ms frame; they are now true times, so the pace no longer depends on the frame time
+const BULLET_MS_PER_STEP = 60;
+const PLAYER_MS_PER_STEP = 180;
+const RAIDER_MS_PER_STEP = 120;
+const VBAR_MS_PER_STEP = 180;
+
+// A shot that flies straight along x and vanishes off either side
 class LazerRound extends Grafix.Sprite {
-    
-    constructor(id: string, startingX: number, startingY: number, xVelocity: number, yVelocity: number, image: number[][], isBaddy: boolean, health: number, bounds: number[], hitBitmap: number[][], speed: number, tracker: SpriteTracker) {
-        super(id, startingX, startingY, xVelocity, yVelocity, image, isBaddy, health, bounds, hitBitmap, speed, tracker);
+
+    constructor(id: string, startingX: number, startingY: number, xVelocity: number, image: number[][], health: number, msPerStep: number, tracker: SpriteTracker) {
+        super(id, startingX, startingY, xVelocity, 0, image, image, health, _BOUNDS, msPerStep, tracker);
     }
 
     doMove(tic: TickInfo) {

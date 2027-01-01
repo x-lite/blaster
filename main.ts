@@ -1,10 +1,10 @@
-let MATRIX_LOAD_PIN: DigitalPin = DigitalPin.P16;
-let MATRIX_INPUT_PIN: DigitalPin = DigitalPin.P15;
-let MATRIX_UNUSED_PIN: DigitalPin = DigitalPin.P14;
-let MATRIX_CLOCK_PIN: DigitalPin = DigitalPin.P13;
+const MATRIX_LOAD_PIN: DigitalPin = DigitalPin.P16;
+const MATRIX_INPUT_PIN: DigitalPin = DigitalPin.P15;
+const MATRIX_UNUSED_PIN: DigitalPin = DigitalPin.P14;
+const MATRIX_CLOCK_PIN: DigitalPin = DigitalPin.P13;
 
-let JOYSTICK_X_PIN: AnalogPin = AnalogPin.P0;
-let JOYSTICK_Y_PIN: AnalogPin = AnalogPin.P2;
+const JOYSTICK_X_PIN: AnalogPin = AnalogPin.P0;
+const JOYSTICK_Y_PIN: AnalogPin = AnalogPin.P2;
 
 function getRandomIntInclusive(min: number,  max: number) {
   min = Math.ceil(min);

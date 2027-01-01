@@ -1,14 +1,12 @@
-class XWing extends Grafix.Sprite {
+// The player's ship, steered by the joystick; fires with A
+class PlayerShip extends Grafix.Sprite {
 
     public _maxActiveShots: number = 2;
     _shots: Grafix.Sprite[] = [];
 
-    constructor(id: string, startingX: number, startingY: number, xVelocity: number, yVelocity: number, image: number[][], 
-                isBaddy: boolean, strength: number, bounds: number[], hitBitmap: number[][],
-                 ammoTracker: SpriteTracker) {
-        super(id, startingX, startingY, xVelocity, yVelocity, image, isBaddy, strength, bounds, hitBitmap, 150, ammoTracker)
+    constructor(startingX: number, startingY: number, health: number, ammoTracker: SpriteTracker) {
+        super("Player", startingX, startingY, 0, 0, rocket, rocketHit, health, _BOUNDS, PLAYER_MS_PER_STEP, ammoTracker)
     }
-    
 
     public doMove(tic: TickInfo) {
         if(tic._joystickData._x == -1) {
@@ -28,7 +26,7 @@ class XWing extends Grafix.Sprite {
     }
 
     public doFire() {
-        let ammo = new LazerRound(this.newSpriteID(), this._pX + this._width, this._pY + 1, 1, 0, bullet, this._isBaddy, 1, this._bounds, bullet, 10, this._tracker);
+        let ammo = new LazerRound(this.newSpriteID(), this._pX + this._width, this._pY + 1, 1, bullet, 1, BULLET_MS_PER_STEP, this._tracker);
         this._tracker.newSprite(ammo);
         this._shots.push(ammo);
     }
@@ -42,4 +40,3 @@ class XWing extends Grafix.Sprite {
         return live.length;
     }
 }
-

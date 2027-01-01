@@ -50,7 +50,7 @@ namespace Display {
             this.glyphs = glyphs;
         }
     }
-    const BIG = new Font("GAMEOVRTDY!", 7, hex`050e11101711110e050e11111f11111105111b1515111111051f10101e10101f050e11111111110e0511111111110a04051e11111e141211051f040404040404051e11111111111e0511110a040404040101010101010001`);
+    const BIG = new Font("GAMEOVRTDY!UWIN", 7, hex`050e11101711110e050e11111f11111105111b1515111111051f10101e10101f050e11111111110e0511111111110a04051e11111e141211051f040404040404051e11111111111e0511110a040404040101010101010001051111111111110e0511111115151b1103070202020202070511111915131111`);
     const SMALL = new Font("PRESFITOA ", 5, hex`030605060404030605060505030704060407030304020106030704060404030702020207030702020202030705050507030205070505020000000000`);
 
     // Width in pixels of text, with 1 pixel between characters; characters not in the font are skipped
@@ -90,16 +90,22 @@ namespace Display {
         return top < 0 ? 0 : top;
     }
 
-    /*
-     * Clear the display and write GAME OVER, one word per line, centred. Needs 2 rows of
-     * matrices (17 pixels high): on 1 row only GAME shows.
-     */
-    export function showGameOver() {
+    // Clear the display and write two words, one per line, centred. Needs 2 rows of matrices
+    // (17 pixels high): on 1 row only the first word shows.
+    function showTwoWords(first: string, second: string) {
         MatrixDisplay.clear();
         let top = centredTop(17);
-        drawCentred(BIG, "GAME", top);
-        drawCentred(BIG, "OVER", top + 10);
+        drawCentred(BIG, first, top);
+        drawCentred(BIG, second, top + 10);
         MatrixDisplay.show();
+    }
+
+    export function showGameOver() {
+        showTwoWords("GAME", "OVER");
+    }
+
+    export function showWin() {
+        showTwoWords("YOU", "WIN!");
     }
 
     const PROMPT = "PRESS FIRE TO START";

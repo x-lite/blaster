@@ -65,22 +65,12 @@ class GameManager {
             this._lastTick = input.runningTime();
         }
 
-        // Level won: a happy face on the micro:bit. Lost: GAME OVER on the matrices. Then wait for B
+        // Level won: YOU WIN! Lost: GAME OVER. Then wait for B
         let level = this._levelManager.getLevel();
         if(level.isComplete() || level.isFailed()) {
             if(!this._endShown) {
-                if(level.isComplete()) {
-                    // showLeds, not showIcon: showIcon pulls in the whole icon table, about 2.5 KB
-                    basic.showLeds(`
-                        . . . . .
-                        . # . # .
-                        . . . . .
-                        # . . . #
-                        . # # # .
-                        `, 0);
-                } else {
-                    Display.showGameOver();
-                }
+                if(level.isComplete()) Display.showWin();
+                else Display.showGameOver();
                 this._endShown = true;
             }
             basic.pause(this._pause);

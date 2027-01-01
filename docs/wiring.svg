@@ -1877,8 +1877,7 @@
 <text x="450" y="998" font-size="12" text-anchor="start" font-weight="normal" fill="#333">• MAX7219 on 5V wants ≥ 3.5 V logic; the micro:bit gives 3.3 V. It usually works. If the display</text>
 <text x="462" y="1017" font-size="12" text-anchor="start" font-weight="normal" fill="#333">glitches, put a 74HCT125 level shifter on DIN, CS and CLK.</text>
 <text x="450" y="1036" font-size="12" text-anchor="start" font-weight="normal" fill="#333">• The chain starts at the bottom row and climbs a row at a time. Set MATRIX_ROWS = 3 in display.ts.</text>
-<text x="462" y="1055" font-size="12" text-anchor="start" font-weight="normal" fill="#333">Rows light bottom to top at start-up; another order means the chain is wired differently.</text>
-<text x="450" y="1074" font-size="12" text-anchor="start" font-weight="normal" fill="#333">• Every second row is mounted upside down so every link is a short jumper; SERPENTINE = true</text>
-<text x="462" y="1093" font-size="12" text-anchor="start" font-weight="normal" fill="#333">in display.ts turns those rows back the right way up.</text>
+<text x="462" y="1055" font-size="12" text-anchor="start" font-weight="normal" fill="#333">Rows light top to bottom at start-up; another order means the chain is wired differently.</text>
+<text x="450" y="1074" font-size="12" text-anchor="start" font-weight="normal" fill="#333">• Every second row is mounted upside down so every link is a short jumper; DISPLAY_LAYOUT =SerpentineFromBottom in display.ts turns those rows back the right way up.</text>
 </g>
 </svg>

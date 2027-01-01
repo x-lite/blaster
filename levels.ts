@@ -17,6 +17,7 @@ class LevelManager {
 
 interface Level {
     tick(tickInfo: TickInfo): void;
-    isComplete(): boolean;
+    isComplete(): boolean;     // won
+    isFailed(): boolean;       // lost: the player's ship is gone
     getName() : string;
 }

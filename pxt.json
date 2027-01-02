@@ -1,9 +1,10 @@
 {
     "name": "blaster",
-    "description": "",
+    "version": "1.0.0",
+    "description": "A side-scrolling shooter for the micro:bit on a grid of MAX7219 LED matrices",
     "dependencies": {
         "core": "*",
-        "max7219-display": "github:x-lite/max7219-display#v0.1.3"
+        "max7219-display": "github:x-lite/max7219-display#v1.0.0"
     },
     "files": [
         "main.ts",
